@@ -30,11 +30,11 @@ from .api import BadRequest, CannotConnect, KeyRefused, SolarCastClient, TooOfte
 from .const import (
     CONF_CODE, CONF_EVERY, CONF_HISTORY_DAYS, CONF_HISTORY_DONE, CONF_KEY, CONF_STATION, CONF_URL, DEFAULT_EVERY,
     DEFAULT_URL, DEVICE_TYPES, DOMAIN, FACING, FIELD, FORECAST_ROLES, HISTORY_CHOICES, OPT_DETAIL, OPT_FORECAST,
-    OPT_INVERT, OPT_LIFETIME, OPT_LOCATION, OPT_MAP, OPT_PARTS, OPT_RESERVE_FIXED, OPT_SYSTEM, PART_FIELDS, PART_MAX,
+    COUNTER_FIELDS, OPT_INVERT, OPT_LIFETIME, OPT_LOCATION, OPT_MAP, OPT_PARTS, OPT_RESERVE_FIXED, OPT_SYSTEM, PART_FIELDS, PART_MAX,
     ROLE_BY_METRIC, ROLES,
 )
 from .mapping import (
-    NOT_USED, choices, describe, guess_invert, is_half, looks_lifetime, reading, migrate, new_key, now_text, plan, shape, show,
+    NOT_USED, capacity_guess, choices, describe, device_guess, guess_invert, is_half, looks_lifetime, reading, migrate, new_key, now_text, plan, shape, show,
     snapshot, suggest, to_number,
 )
 
@@ -110,7 +110,8 @@ class _Setup:
         fields: dict = {}
         for metric in self._metrics(step):
             role = ROLE_BY_METRIC[metric]
-            opts = choices(self.hass, role["kind"], role["words"], mapping.get(metric), role.get("avoid"))
+            opts = choices(self.hass, role["kind"], role["words"], mapping.get(metric), role.get("avoid"),
+                           counter=metric.startswith("today_"))
             fields[vol.Optional(FIELD[metric], default=NOT_USED)] = dropdown(opts)
             if metric == "battery_reserve":
                 fields[vol.Optional(OPT_RESERVE_FIXED)] = PERCENT
@@ -249,9 +250,14 @@ class _Setup:
             vol.Optional("inverter_kw"): number(0, 100, 0.1, "kW"),
             vol.Optional("battery_kwh"): number(0, 500, 0.1, "kWh"),
         })
+        known = dict(self._opts.get(OPT_SYSTEM) or {})
+        if "battery_kwh" not in known and OPT_SYSTEM not in self._opts:
+            cap = capacity_guess(self.hass)
+            if cap:
+                known["battery_kwh"] = cap
         return self.async_show_form(
             step_id="system",
-            data_schema=self.add_suggested_values_to_schema(schema, self._opts.get(OPT_SYSTEM) or {}),
+            data_schema=self.add_suggested_values_to_schema(schema, known),
             last_step=False,
         )
 
@@ -261,6 +267,12 @@ class _Setup:
         advanced = self._opts.get(OPT_DETAIL) == "advanced"
         if user_input is not None:
             loc = user_input.get("where")
+            if loc and abs(float(loc["latitude"])) < 0.01 and abs(float(loc["longitude"])) < 0.01:
+                loc = None  # 0,0 is "not set", not a place
+            if user_input.get("share", True) and not loc:
+                return self.async_show_form(
+                    step_id="location", data_schema=self._location_schema(True, None),
+                    errors={"base": "pick_location"}, last_step=False)
             if user_input.get("share", True) and loc:
                 self._opts[OPT_LOCATION] = {"lat": round(float(loc["latitude"]), 2), "lon": round(float(loc["longitude"]), 2)}
             else:
@@ -271,15 +283,17 @@ class _Setup:
         loc = self._opts.get(OPT_LOCATION)
         here = {"latitude": loc["lat"], "longitude": loc["lon"]} if loc else \
             {"latitude": self.hass.config.latitude, "longitude": self.hass.config.longitude}
+        if abs(here["latitude"] or 0) < 0.01 and abs(here["longitude"] or 0) < 0.01:
+            here = None  # Home Assistant has no home location set
         share = loc is not None or OPT_LOCATION not in self._opts
-        return self.async_show_form(
-            step_id="location",
-            data_schema=vol.Schema({
-                vol.Required("share", default=share): TICK,
-                vol.Optional("where", default=here): sel.LocationSelector(sel.LocationSelectorConfig(radius=False)),
-            }),
-            last_step=False,
-        )
+        return self.async_show_form(step_id="location", data_schema=self._location_schema(share, here), last_step=False)
+
+    def _location_schema(self, share: bool, here: dict | None) -> vol.Schema:
+        where = vol.Optional("where", default=here) if here else vol.Optional("where")
+        return vol.Schema({
+            vol.Required("share", default=share): TICK,
+            where: sel.LocationSelector(sel.LocationSelectorConfig(radius=False)),
+        })
 
     # ---------- advanced: the menu ----------
 
@@ -329,6 +343,11 @@ class _Setup:
             if choice == "back":
                 return await self.async_step_hub()
             self._editing = None if choice == "add" else next((p for p in parts if p["key"] == choice), None)
+            self._prefill = None
+            if choice == "add" and kind in ("inverter", "battery"):
+                others = self._parts()
+                taken = {e for p in others for e in (p.get("sensors") or {}).values() if e}
+                self._prefill = device_guess(self.hass, kind, {p["device"] for p in others if p.get("device")}, taken)
             self._opts.pop("_shown_part", None)
             return await self._part_form(kind, None)
         opts = [{"value": p["key"], "label": f"Change “{p.get('name') or p['key']}”"} for p in parts]
@@ -352,7 +371,7 @@ class _Setup:
         sensors = (part or {}).get("sensors") or {}
         name_words = [w for w in ((part or {}).get("name") or "").lower().split() if len(w) > 2]
         for field, fkind, words in PART_FIELDS[kind]:
-            opts = choices(self.hass, fkind, words + name_words, sensors.get(field))
+            opts = choices(self.hass, fkind, words + name_words, sensors.get(field), counter=field in COUNTER_FIELDS)
             fields[vol.Optional(field, default=NOT_USED)] = dropdown(opts)
             if (kind, field) == ("battery", "power"):
                 fields[vol.Optional("invert_power", default=False)] = TICK
@@ -412,6 +431,9 @@ class _Setup:
                 if part is None or part not in self._parts():
                     part = {"kind": kind, "key": new_key(name, {p["key"] for p in self._parts(kind)}),
                             "sensors": {}, "invert": {}, "meta": {}}
+                    if getattr(self, "_prefill", None):
+                        part["device"] = self._prefill["device_id"]
+                    self._prefill = None
                     self._opts[OPT_PARTS].append(part)
                 part["name"] = name
                 part["sensors"] = {f: user_input[f] for f, _, _ in PART_FIELDS[kind] if user_input.get(f)}
@@ -428,15 +450,23 @@ class _Setup:
                 if now == self._opts.get("_shown_part") or not part["sensors"]:
                     return await self._pick(kind, None)
                 note = CHECK_AGAIN  # show what the new choices read before going back to the list
+        prefill = getattr(self, "_prefill", None) if part is None else None
         if part is not None and part in self._parts():
             self._opts["_shown_part"] = (tuple(sorted((part.get("sensors") or {}).items())),
                                          tuple(sorted((part.get("invert") or {}).items())))
+        elif prefill:
+            self._opts["_shown_part"] = (tuple(sorted(prefill["sensors"].items())), ())
         values = user_input if errors else self._part_values(part)
+        if prefill and not errors and user_input is None:
+            values = {"name": prefill["name"], **prefill["sensors"]}
         return self.async_show_form(
             step_id=PART_STEPS[kind],
             data_schema=self.add_suggested_values_to_schema(self._part_schema(kind, part), values or {}),
             errors=errors,
-            description_placeholders={"current": self._part_live(kind, part) + note},
+            description_placeholders={"current": (self._part_live(kind, part) if part or not prefill else
+                                                  self._part_live(kind, {"sensors": prefill["sensors"]}) +
+                                                  f"\n\n_Filled in from “{prefill['name']}”. Check them, change any you like._")
+                                      + note},
             last_step=False,
         )
 
@@ -588,6 +618,7 @@ class SolarCastConfigFlow(_Setup, ConfigFlow, domain=DOMAIN):
         self._first_time = True
         self._paired: dict[str, Any] = {}
         self._editing = None
+        self._prefill = None
 
     @staticmethod
     @callback

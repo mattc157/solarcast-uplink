@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 DOMAIN = "solarcast"
-CLIENT_VERSION = "0.2.1"
+CLIENT_VERSION = "0.2.2"
 CLIENT_NAME = f"SolarCast uplink {CLIENT_VERSION}"
 DEFAULT_URL = "https://solarcast-uplink.apollo-nz.net"
 API_PATH = "/ingest/v1"
@@ -133,7 +133,7 @@ PART_FIELDS: dict[str, list[tuple[str, str, list[str]]]] = {
         ("today", "energy", ["today", "day", "daily", "generation", "yield"]),
         ("total", "energy", ["total", "lifetime", "generation", "yield"]),
         ("temperature", "temp", ["inverter", "temperature", "heatsink", "internal"]),
-        ("status", "text", ["status", "state", "mode", "inverter"]),
+        ("status", "text", ["status_message", "status", "state", "mode"]),
         ("voltage", "voltage", ["ac", "grid", "voltage"]),
         ("current", "current", ["ac", "grid", "current"]),
         ("frequency", "frequency", ["frequency", "ac", "grid"]),
@@ -147,7 +147,7 @@ PART_FIELDS: dict[str, list[tuple[str, str, list[str]]]] = {
     "battery": [
         ("soc", "percent", ["soc", "state_of_charge", "battery", "charge"]),
         ("power", "power", ["battery", "batt", "storage", "akku"]),
-        ("kwh", "energy", ["battery", "stored", "remaining", "capacity"]),
+        ("kwh", "energy", ["stored", "remaining", "energy_left", "battery"]),
         ("today_charge", "energy", ["charge", "today", "battery"]),
         ("today_discharge", "energy", ["discharge", "today", "battery"]),
         ("temperature", "temp", ["battery", "temperature", "cell"]),
@@ -168,6 +168,9 @@ PART_MAX = {"inverter": 3, "array": 8, "battery": 3, "device": 8}
 # signed power fields (everything else power is sent as a positive number)
 PART_SIGNED = {("battery", "power")}
 # part fields that aren't readings: their sensor fills one of the part's details instead (sent with PUT /site)
+# counters (they add up energy over time): a battery's capacity (device class energy_storage) is never one
+COUNTER_FIELDS = {"today", "total", "today_charge", "today_discharge", "session", "total_charge", "total_discharge"}
+NOT_A_KIND_DEVICE = ["phone", "tablet", "watch", "pixel", "iphone", "ipad", "galaxy", "laptop", "remote", "headphone"]
 PART_META_SENSOR = {("battery", "new_capacity"): "new_kwh"}
 # power readings sent as 0 while their sensor is unknown (a Fronius reports nothing for solar at night),
 # so SolarCast doesn't keep showing the last value

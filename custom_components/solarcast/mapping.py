@@ -15,7 +15,7 @@ from homeassistant.helpers import device_registry as dr, entity_registry as er
 from .const import (
     DAILY_WORDS, DEVICE_ICON, FACING, FORECAST_ROLES, OPT_ARRAYS, OPT_BATTERY_STATUS, OPT_DETAIL, OPT_FORECAST,
     OPT_INVERT, OPT_INVERTER_STATUS, OPT_INVERTERS, OPT_LIFETIME, OPT_LOCATION, OPT_MAP, OPT_PARTS, OPT_RESERVE_FIXED,
-    OPT_SYSTEM, PART_FIELDS, PART_META_SENSOR, PART_SIGNED, PART_ZERO_WHEN_UNKNOWN, ZERO_WHEN_UNKNOWN, ROLE_BY_METRIC, SHOW_UNIT, UNITS,
+    OPT_SYSTEM, COUNTER_FIELDS, NOT_A_KIND_DEVICE, PART_FIELDS, PART_META_SENSOR, PART_SIGNED, PART_ZERO_WHEN_UNKNOWN, ZERO_WHEN_UNKNOWN, ROLE_BY_METRIC, SHOW_UNIT, UNITS,
 )
 
 BAD_STATES = {STATE_UNAVAILABLE, STATE_UNKNOWN, "", "none", "None"}
@@ -314,6 +314,8 @@ def _score(role: dict, st: State) -> int:
         return -1
     if not unit_fits(a.get("unit_of_measurement"), role["kind"]):
         return -1
+    if role.get("step") == "totals" and a.get("device_class") == "energy_storage":
+        return -1  # a battery's size, not a counter
     hay = _haystack(st)
     if any(w in hay for w in role.get("avoid", [])):
         return -1
@@ -382,7 +384,7 @@ NOT_USED = ""
 
 
 def choices(hass: HomeAssistant, kind: str, words: list[str] | None = None, current: str | None = None,
-            avoid: list[str] | None = None) -> list[dict[str, str]]:
+            avoid: list[str] | None = None, counter: bool = False) -> list[dict[str, str]]:
     """The dropdown for one sensor: every sensor that could fit, each shown with what it reads right now.
     Likely matches first, then the rest A to Z. The first entry is "Not used"."""
     words = words or []
@@ -404,6 +406,8 @@ def choices(hass: HomeAssistant, kind: str, words: list[str] | None = None, curr
                 pass
         elif not unit_fits(unit, kind):
             continue
+        if counter and a.get("device_class") == "energy_storage" and st.entity_id != current:
+            continue  # a battery's size, not a counter
         hay = _haystack(st)
         score = sum(2 for w in words if w in hay) - sum(3 for w in avoid if w in hay)
         if st.state in BAD_STATES:
@@ -481,3 +485,90 @@ def describe(values: dict[str, float], texts: dict[str, str], names: dict[str, s
         else:
             lines.append("Solar, grid, battery and house add up, so the signs look right.")
     return "\n".join(lines) if lines else "Nothing is chosen yet, or the chosen sensors have no readings right now."
+
+
+PART_SKIP_GUESS = {("battery", "power")}
+KEY_FIELD = {"inverter": "power", "battery": "soc"}  # a device without one of these isn't that kind  # the station's battery power covers it; a pair can't go in one box
+
+
+# ---- a new inverter or battery: fill its sensors from one Home Assistant device ----
+
+def _field_score(st: State, fkind: str, words: list[str], field: str) -> int:
+    a = st.attributes
+    if a.get("restored"):
+        return -1
+    if fkind != "text" and not unit_fits(a.get("unit_of_measurement"), fkind):
+        return -1
+    if fkind == "text":
+        if a.get("unit_of_measurement") is not None:
+            return -1
+        try:
+            float(st.state)
+            return -1
+        except (TypeError, ValueError):
+            pass
+    if field in COUNTER_FIELDS and a.get("device_class") == "energy_storage":
+        return -1
+    hay = _haystack(st)
+    if fkind == "text" and "error" in hay:
+        return -1
+    if field == "kwh" and "capacity" in hay:
+        return -1  # its size, not what's in it now
+    n = len(words)
+    return sum(n - i for i, w in enumerate(words) if w in hay)  # earlier words count more
+
+
+def device_guess(hass: HomeAssistant, kind: str, used_devices: set[str], taken: set[str]) -> dict[str, Any] | None:
+    """The Home Assistant device that looks most like a {kind} (most of its fields matched by its own sensors),
+    with those sensors and the device's name. None when nothing fits at least two fields."""
+    ents = er.async_get(hass)
+    devs = dr.async_get(hass)
+    by_device: dict[str, list[State]] = {}
+    for st in hass.states.async_all(("sensor", "select", "text")):
+        if st.entity_id in taken:
+            continue
+        ent = ents.async_get(st.entity_id)
+        if ent and ent.device_id and ent.device_id not in used_devices:
+            by_device.setdefault(ent.device_id, []).append(st)
+    best = None
+    for device_id, states in by_device.items():
+        dev = devs.async_get(device_id)
+        if dev is None:
+            continue
+        name = dev.name_by_user or dev.name or ""
+        if any(w in name.lower() for w in NOT_A_KIND_DEVICE):
+            continue
+        picked: dict[str, str] = {}
+        used: set[str] = set()
+        score = 0
+        for field, fkind, words in PART_FIELDS[kind]:
+            if (kind, field) in PART_SKIP_GUESS:
+                continue
+            cands = sorted(((_field_score(st, fkind, words, field), st.entity_id) for st in states
+                            if st.entity_id not in used), reverse=True)
+            if cands and cands[0][0] > 0:
+                picked[field] = cands[0][1]
+                used.add(cands[0][1])
+                score += 1
+        if KEY_FIELD.get(kind) in picked and score >= 2 and (best is None or score > best["score"]):
+            best = {"score": score, "device_id": device_id, "name": name, "sensors": picked}
+    return best
+
+
+def capacity_guess(hass: HomeAssistant) -> float | None:
+    """A battery's full size from a sensor (a BYD's "Maximum capacity"), for the Simple setup's battery size."""
+    best = None
+    for st in hass.states.async_all("sensor"):
+        a = st.attributes
+        if a.get("device_class") != "energy_storage" or a.get("restored"):
+            continue
+        hay = _haystack(st)
+        if not any(w in hay for w in ("maximum_capacity", "max_capacity", "full_capacity", "capacity")):
+            continue
+        v = to_number(st, "energy")
+        if v is None or v <= 0:
+            continue
+        rank = 2 if "max" in hay or "full" in hay else 1
+        if best is None or rank > best[0]:
+            best = (rank, v)
+    return round(best[1], 2) if best else None

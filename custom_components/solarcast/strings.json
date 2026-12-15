@@ -306,7 +306,8 @@
       "wrong_unit_voltage": "This sensor isn't in V.",
       "wrong_unit_frequency": "This sensor isn't in Hz.",
       "name_needed": "Give it a name.",
-      "nothing_chosen": "Choose at least one sensor to send."
+      "nothing_chosen": "Choose at least one sensor to send.",
+      "pick_location": "Choose your location on the map (or untick sharing). Home Assistant doesn't know where home is yet."
     },
     "abort": {
       "already_configured": "This SolarCast station is already set up here.",
@@ -594,7 +595,8 @@
       "wrong_unit_voltage": "This sensor isn't in V.",
       "wrong_unit_frequency": "This sensor isn't in Hz.",
       "name_needed": "Give it a name.",
-      "nothing_chosen": "Choose at least one sensor to send."
+      "nothing_chosen": "Choose at least one sensor to send.",
+      "pick_location": "Choose your location on the map (or untick sharing). Home Assistant doesn't know where home is yet."
     }
   },
   "selector": {
