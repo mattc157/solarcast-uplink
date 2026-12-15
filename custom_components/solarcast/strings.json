@@ -21,8 +21,10 @@
           "load_power": "House power",
           "grid_power": "Grid power",
           "grid_invert": "Flip the grid's sign",
+          "grid_power_out": "Grid power, export (only if it's a separate sensor)",
           "battery_power": "Battery power",
           "battery_invert": "Flip the battery's sign",
+          "battery_power_out": "Battery power, discharge (only if it's a separate sensor)",
           "battery_soc": "Battery charge (%)"
         },
         "data_description": {
@@ -32,12 +34,14 @@
           "grid_invert": "Tick this if your sensor is positive while you're selling (exporting) to the grid.",
           "battery_power": "Power into or out of the battery. SolarCast wants it positive while charging and negative while the battery is giving power.",
           "battery_invert": "Tick this if your sensor is positive while the battery is giving power to the house. (Fronius's own integration works that way.)",
-          "battery_soc": "How full the battery is, in %."
+          "battery_soc": "How full the battery is, in %.",
+          "grid_power_out": "Some systems (Fronius among them) give grid power as two sensors that are both positive: import and export. Then choose the import one above and the export one here, and SolarCast gets import minus export. Leave it on “Not used” if the sensor above already goes negative when selling.",
+          "battery_power_out": "If battery power comes as two positive sensors, charge and discharge, choose the charge one above and the discharge one here. SolarCast gets charge minus discharge. Leave the flip-the-sign box off then."
         }
       },
       "totals": {
         "title": "Today's totals",
-        "description": "Choose the counters that add up energy, in Wh or kWh. A counter that goes back to 0 at midnight is fine, and so is one that counts forever (like a smart meter's import and export); tick those in the last box and the daily figures are worked out from them. All optional.\n\n{current}",
+        "description": "Choose the counters that add up energy, in Wh or kWh. A counter that goes back to 0 at midnight is fine, and so is one that counts forever (like a smart meter's import and export); tick those in the last box and the daily figures are worked out from them. All optional.\n\n{current}\n\nHave no daily counters? A counter that only counts forever (such as an inverter's “Total energy”) is fine: tick it under “Counters that count forever”. If you have none at all, leave these on “Not used”.",
         "data": {
           "today_pv": "Solar today",
           "today_load": "House today",
@@ -241,14 +245,21 @@
           "voltage": "Voltage",
           "capacity_kwh": "Capacity",
           "model": "Model",
-          "remove": "Remove this battery"
+          "remove": "Remove this battery",
+          "capacity": "Full capacity now",
+          "new_capacity": "Capacity when new (sensor)",
+          "soh": "Health",
+          "new_kwh": "Capacity when new"
         },
         "data_description": {
           "name": "For example “Leaf pack” or “Powerwall”.",
           "power": "SolarCast wants it positive while charging.",
           "invert_power": "Tick if your sensor is positive while the battery is giving power.",
-          "capacity_kwh": "What it holds when full, in kWh.",
-          "remove": "Tick and press Submit to take this battery out."
+          "capacity_kwh": "What it holds when full, in kWh. Leave empty to take it from the Full capacity sensor.",
+          "remove": "Tick and press Submit to take this battery out.",
+          "capacity": "What it holds when full today (for example a BYD's “Maximum capacity”). Also used as its size if you leave Capacity empty.",
+          "new_capacity": "What it held when new (for example a BYD's “Designed capacity”). SolarCast works out its health from these two.",
+          "new_kwh": "Type it in if you have no sensor for it."
         }
       },
       "part_device": {
@@ -312,8 +323,10 @@
           "load_power": "House power",
           "grid_power": "Grid power",
           "grid_invert": "Flip the grid's sign",
+          "grid_power_out": "Grid power, export (only if it's a separate sensor)",
           "battery_power": "Battery power",
           "battery_invert": "Flip the battery's sign",
+          "battery_power_out": "Battery power, discharge (only if it's a separate sensor)",
           "battery_soc": "Battery charge (%)"
         },
         "data_description": {
@@ -323,12 +336,14 @@
           "grid_invert": "Tick this if your sensor is positive while you're selling (exporting) to the grid.",
           "battery_power": "Power into or out of the battery. SolarCast wants it positive while charging and negative while the battery is giving power.",
           "battery_invert": "Tick this if your sensor is positive while the battery is giving power to the house. (Fronius's own integration works that way.)",
-          "battery_soc": "How full the battery is, in %."
+          "battery_soc": "How full the battery is, in %.",
+          "grid_power_out": "Some systems (Fronius among them) give grid power as two sensors that are both positive: import and export. Then choose the import one above and the export one here, and SolarCast gets import minus export. Leave it on “Not used” if the sensor above already goes negative when selling.",
+          "battery_power_out": "If battery power comes as two positive sensors, charge and discharge, choose the charge one above and the discharge one here. SolarCast gets charge minus discharge. Leave the flip-the-sign box off then."
         }
       },
       "totals": {
         "title": "Today's totals",
-        "description": "Choose the counters that add up energy, in Wh or kWh. A counter that goes back to 0 at midnight is fine, and so is one that counts forever (like a smart meter's import and export); tick those in the last box and the daily figures are worked out from them. All optional.\n\n{current}",
+        "description": "Choose the counters that add up energy, in Wh or kWh. A counter that goes back to 0 at midnight is fine, and so is one that counts forever (like a smart meter's import and export); tick those in the last box and the daily figures are worked out from them. All optional.\n\n{current}\n\nHave no daily counters? A counter that only counts forever (such as an inverter's “Total energy”) is fine: tick it under “Counters that count forever”. If you have none at all, leave these on “Not used”.",
         "data": {
           "today_pv": "Solar today",
           "today_load": "House today",
@@ -511,14 +526,21 @@
           "voltage": "Voltage",
           "capacity_kwh": "Capacity",
           "model": "Model",
-          "remove": "Remove this battery"
+          "remove": "Remove this battery",
+          "capacity": "Full capacity now",
+          "new_capacity": "Capacity when new (sensor)",
+          "soh": "Health",
+          "new_kwh": "Capacity when new"
         },
         "data_description": {
           "name": "For example “Leaf pack” or “Powerwall”.",
           "power": "SolarCast wants it positive while charging.",
           "invert_power": "Tick if your sensor is positive while the battery is giving power.",
-          "capacity_kwh": "What it holds when full, in kWh.",
-          "remove": "Tick and press Submit to take this battery out."
+          "capacity_kwh": "What it holds when full, in kWh. Leave empty to take it from the Full capacity sensor.",
+          "remove": "Tick and press Submit to take this battery out.",
+          "capacity": "What it holds when full today (for example a BYD's “Maximum capacity”). Also used as its size if you leave Capacity empty.",
+          "new_capacity": "What it held when new (for example a BYD's “Designed capacity”). SolarCast works out its health from these two.",
+          "new_kwh": "Type it in if you have no sensor for it."
         }
       },
       "part_device": {

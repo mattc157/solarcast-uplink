@@ -51,7 +51,7 @@ _LOGGER = logging.getLogger(__name__)
 
 async def _send_site(hass: HomeAssistant, entry: SolarCastConfigEntry, client: SolarCastClient, uplink: Uplink) -> None:
     """Tell SolarCast about the installation (parts, panel sizes and directions, location), when it has changed."""
-    body = site_body(migrate(hass, dict(entry.options)))
+    body = site_body(migrate(hass, dict(entry.options)), hass)
     digest = site_hash(body)
     if entry.data.get(CONF_SITE_SENT) == digest:
         uplink.site_note = "up to date"

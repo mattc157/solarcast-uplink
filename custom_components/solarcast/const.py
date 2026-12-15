@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 DOMAIN = "solarcast"
-CLIENT_VERSION = "0.2.0"
+CLIENT_VERSION = "0.2.1"
 CLIENT_NAME = f"SolarCast uplink {CLIENT_VERSION}"
 DEFAULT_URL = "https://solarcast-uplink.apollo-nz.net"
 API_PATH = "/ingest/v1"
@@ -49,17 +49,27 @@ ROLES: list[dict] = [
      "words": ["load", "house", "home", "consumption"],
      "avoid": ["forecast", "today", "daily", "total", "backup", "estimate"]},
     {"metric": "grid_power", "step": "power", "kind": "power", "dc": ["power"], "invert": True,
-     "words": ["grid", "meter", "net"],
-     "avoid": ["forecast", "today", "daily", "total", "import", "export", "limit", "reactive", "apparent"]},
+     "words": ["grid", "meter", "net_power", "_net_"], "prefer_not": ["import"],
+     "avoid": ["forecast", "today", "daily", "total", "export", "limit", "reactive", "apparent", "battery", "batt",
+               "charge", "photovoltaic", "pv_", "load", "consum"]},
+    # the second half of a grid power that comes as two positive sensors (import above, export here): sent as in - out
+    {"metric": "grid_power_out", "step": "power", "kind": "power", "dc": ["power"], "abs": True, "pair_of": "grid_power",
+     "words": ["export", "feed", "fed_in", "to_grid", "returned"], "must": [["grid", "export", "feed", "meter"]],
+     "avoid": ["forecast", "today", "daily", "total", "limit", "reactive", "apparent"]},
     {"metric": "battery_power", "step": "power", "kind": "power", "dc": ["power"], "invert": True,
-     "words": ["battery", "akku", "storage", "batt"],
-     "avoid": ["forecast", "today", "daily", "total", "limit", "max", "charge_rate"]},
+     "words": ["battery", "akku", "storage", "batt"], "prefer_not": ["charge"],
+     "avoid": ["forecast", "today", "daily", "total", "limit", "max", "charge_rate", "discharge"]},
+    # the second half of a battery power that comes as two positive sensors (charge above, discharge here)
+    {"metric": "battery_power_out", "step": "power", "kind": "power", "dc": ["power"], "abs": True, "pair_of": "battery_power",
+     "words": ["discharge", "discharging"], "must": [["battery", "akku", "storage", "batt"]],
+     "avoid": ["forecast", "today", "daily", "total", "limit", "max", "rate"]},
     {"metric": "battery_soc", "step": "power", "kind": "percent", "dc": ["battery"],
      "words": ["soc", "state_of_charge", "battery", "akku", "batt"],
      "avoid": ["reserve", "min", "max", "limit", "phone", "tablet", "watch", "remote", "sensor_battery", "_battery_level"]},
     # step "totals" (a daily counter, or a lifetime one: the integration then works out today itself)
     {"metric": "today_pv", "step": "totals", "kind": "energy", "dc": ["energy"],
-     "words": ["pv", "solar", "generation", "production", "yield", "photovoltaic"],
+     "words": ["pv", "solar", "generation", "production", "yield", "photovoltaic", "total_energy", "energy_total",
+               "inverter"],
      "avoid": ["forecast", "tomorrow", "estimate", "meter", "grid", "battery"]},
     {"metric": "today_load", "step": "totals", "kind": "energy", "dc": ["energy"],
      "words": ["load", "house", "home", "consumption"],
@@ -78,7 +88,8 @@ ROLES: list[dict] = [
      "words": ["discharge", "discharged", "from_battery"], "avoid": ["forecast"]},
     # step "extras"
     {"metric": "battery_kwh", "step": "extras", "kind": "energy", "dc": ["energy_storage"],
-     "words": ["battery", "stored", "remaining", "capacity", "akku"], "avoid": ["today", "daily"]},
+     "words": ["battery", "stored", "remaining", "energy_left", "akku"],
+     "avoid": ["today", "daily", "designed", "design", "maximum", "max_", "nominal", "capacity"]},
     {"metric": "battery_reserve", "step": "extras", "kind": "percent", "dc": [],
      "words": ["reserve", "min_soc", "minimum_soc", "floor", "backup_reserve"], "avoid": []},
     {"metric": "grid.grid.voltage", "step": "extras", "kind": "voltage", "dc": ["voltage"],
@@ -142,6 +153,9 @@ PART_FIELDS: dict[str, list[tuple[str, str, list[str]]]] = {
         ("temperature", "temp", ["battery", "temperature", "cell"]),
         ("status", "text", ["battery", "status", "state", "mode"]),
         ("voltage", "voltage", ["battery", "voltage", "pack"]),
+        ("capacity", "energy", ["maximum_capacity", "max_capacity", "full", "capacity"]),
+        ("new_capacity", "energy", ["designed", "design", "nominal", "capacity"]),
+        ("soh", "percent", ["health", "soh"]),
     ],
     "device": [
         ("power", "power", ["power", "charger", "ev", "load"]),
@@ -153,6 +167,12 @@ PART_FIELDS: dict[str, list[tuple[str, str, list[str]]]] = {
 PART_MAX = {"inverter": 3, "array": 8, "battery": 3, "device": 8}
 # signed power fields (everything else power is sent as a positive number)
 PART_SIGNED = {("battery", "power")}
+# part fields that aren't readings: their sensor fills one of the part's details instead (sent with PUT /site)
+PART_META_SENSOR = {("battery", "new_capacity"): "new_kwh"}
+# power readings sent as 0 while their sensor is unknown (a Fronius reports nothing for solar at night),
+# so SolarCast doesn't keep showing the last value
+ZERO_WHEN_UNKNOWN = {"pv_power", "battery_power"}
+PART_ZERO_WHEN_UNKNOWN = {("inverter", "power"), ("inverter", "pv_power"), ("array", "power"), ("battery", "power")}
 DEVICE_TYPES = ["ev_charger", "hot_water", "spa", "pool", "heat_pump", "other"]
 DEVICE_ICON = {"ev_charger": "mdi:ev-station", "hot_water": "mdi:water-boiler", "spa": "mdi:hot-tub",
                "pool": "mdi:pool", "heat_pump": "mdi:heat-pump", "other": "mdi:flash"}

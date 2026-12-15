@@ -15,7 +15,7 @@ from homeassistant.helpers import device_registry as dr, entity_registry as er
 from .const import (
     DAILY_WORDS, DEVICE_ICON, FACING, FORECAST_ROLES, OPT_ARRAYS, OPT_BATTERY_STATUS, OPT_DETAIL, OPT_FORECAST,
     OPT_INVERT, OPT_INVERTER_STATUS, OPT_INVERTERS, OPT_LIFETIME, OPT_LOCATION, OPT_MAP, OPT_PARTS, OPT_RESERVE_FIXED,
-    OPT_SYSTEM, PART_FIELDS, PART_SIGNED, ROLE_BY_METRIC, SHOW_UNIT, UNITS,
+    OPT_SYSTEM, PART_FIELDS, PART_META_SENSOR, PART_SIGNED, PART_ZERO_WHEN_UNKNOWN, ZERO_WHEN_UNKNOWN, ROLE_BY_METRIC, SHOW_UNIT, UNITS,
 )
 
 BAD_STATES = {STATE_UNAVAILABLE, STATE_UNKNOWN, "", "none", "None"}
@@ -137,12 +137,18 @@ def plan(hass: HomeAssistant, options: dict) -> list[dict]:
     out: list[dict] = []
     inv = options.get(OPT_INVERT, {})
     lifetime = set(options.get(OPT_LIFETIME) or [])
-    for metric, eid in (options.get(OPT_MAP) or {}).items():
+    mapping = options.get(OPT_MAP) or {}
+    for metric, eid in mapping.items():
         role = ROLE_BY_METRIC.get(metric)
-        if not role or not eid:
+        if not role or not eid or role.get("pair_of"):
             continue
-        out.append({"entity_id": eid, "metric": metric, "kind": role["kind"], "abs": role.get("abs", False),
-                    "invert": bool(inv.get(metric)), "lifetime": metric in lifetime and metric.startswith("today_")})
+        item = {"entity_id": eid, "metric": metric, "kind": role["kind"], "abs": role.get("abs", False),
+                "invert": bool(inv.get(metric)), "lifetime": metric in lifetime and metric.startswith("today_"),
+                "zero": metric in ZERO_WHEN_UNKNOWN}
+        out_eid = mapping.get(f"{metric}_out")
+        if out_eid and ROLE_BY_METRIC.get(f"{metric}_out", {}).get("pair_of") == metric:
+            item["minus"] = out_eid  # two positive sensors: in - out
+        out.append(item)
     fixed = options.get(OPT_RESERVE_FIXED)
     if fixed is not None and not (options.get(OPT_MAP) or {}).get("battery_reserve"):
         out.append({"entity_id": None, "metric": "battery_reserve", "kind": "fixed", "value": float(fixed),
@@ -152,11 +158,12 @@ def plan(hass: HomeAssistant, options: dict) -> list[dict]:
         kind, key = part["kind"], part["key"]
         for field, eid in (part.get("sensors") or {}).items():
             fkind = FIELD_KIND.get(kind, {}).get(field)
-            if not eid or not fkind:
+            if not eid or not fkind or (kind, field) in PART_META_SENSOR:
                 continue
             out.append({"entity_id": eid, "metric": f"{kind}.{key}.{field}", "kind": fkind,
                         "abs": fkind == "power" and (kind, field) not in PART_SIGNED,
-                        "invert": bool((part.get("invert") or {}).get(field))})
+                        "invert": bool((part.get("invert") or {}).get(field)),
+                        "zero": (kind, field) in PART_ZERO_WHEN_UNKNOWN})
             # an EV charger / hot water cylinder also fills SolarCast's own EV and hot water figures (the first one)
             plain = None
             if part.get("type") == "ev_charger":
@@ -176,6 +183,22 @@ def plan(hass: HomeAssistant, options: dict) -> list[dict]:
                 out.append({"entity_id": eid, "metric": metric + suffix, "kind": "attr", "attr": attr,
                             "abs": True, "invert": False})
     return out
+
+
+def reading(hass: HomeAssistant, item: dict) -> float | None:
+    """One power/energy/... item's number now, before shape(): in - out for a pair, 0 for an unknown power
+    sensor that should read 0 (solar at night). None when there's nothing to send."""
+    st = hass.states.get(item["entity_id"])
+    v = to_number(st, item["kind"])
+    if item.get("minus"):
+        st2 = hass.states.get(item["minus"])
+        m = to_number(st2, item["kind"])
+        if v is None and m is None:
+            return 0.0 if item.get("zero") and st is not None and st2 is not None else None
+        return abs(v or 0.0) - abs(m or 0.0)
+    if v is None and item.get("zero") and st is not None and st.state in BAD_STATES:
+        return 0.0
+    return v
 
 
 def shape(item: dict, value: float) -> float:
@@ -209,7 +232,7 @@ def snapshot(hass: HomeAssistant, items: list[dict],
             if st is not None and st.state not in BAD_STATES:
                 texts[item["metric"]] = st.state[:100]
             continue
-        v = to_number(st, item["kind"])
+        v = reading(hass, item)
         if v is None:
             continue
         if item.get("lifetime"):
@@ -232,7 +255,7 @@ def looks_lifetime(hass: HomeAssistant, entity_id: str | None) -> bool:
 
 # ---- installation details for SolarCast (PUT /site) ----
 
-def site_body(options: dict) -> dict[str, Any]:
+def site_body(options: dict, hass: HomeAssistant | None = None) -> dict[str, Any]:
     detail = options.get(OPT_DETAIL) or "simple"
     loc = options.get(OPT_LOCATION)
     parts: list[dict] = []
@@ -260,6 +283,17 @@ def site_body(options: dict) -> dict[str, Any]:
         meta.pop("facing", None)
         if p["kind"] == "device":
             meta.setdefault("icon", DEVICE_ICON.get(p.get("type") or "other", "mdi:flash"))
+        if hass is not None:  # details read from sensors (a battery's capacity when new, its full capacity now)
+            sensors = p.get("sensors") or {}
+            for (kind, field), meta_key in PART_META_SENSOR.items():
+                if kind == p["kind"] and sensors.get(field) and meta_key not in meta:
+                    v = to_number(hass.states.get(sensors[field]), FIELD_KIND[kind][field])
+                    if v is not None:
+                        meta[meta_key] = round(v, 2)
+            if p["kind"] == "battery" and "capacity_kwh" not in meta and sensors.get("capacity"):
+                v = to_number(hass.states.get(sensors["capacity"]), "energy")
+                if v is not None:
+                    meta["capacity_kwh"] = round(v, 2)
         parts.append({"kind": p["kind"], "key": p["key"], "name": p.get("name") or p["key"], "meta": meta})
     return body
 
@@ -290,6 +324,8 @@ def _score(role: dict, st: State) -> int:
     if hits == 0:
         return -1
     score = hits * 2
+    if any(w in hay for w in role.get("prefer_not", [])):
+        score -= 3  # half of a pair: a signed sensor wins if there is one
     if role.get("dc") and a.get("device_class") in role["dc"]:
         score += 3
     if role["kind"] == "energy" and role.get("step") == "totals":
@@ -331,7 +367,15 @@ def guess_invert(hass: HomeAssistant, metric: str, entity_id: str | None) -> boo
     if not entity_id:
         return False
     eid = entity_id.lower()
+    if is_half(entity_id):
+        return False  # the charge half of a pair is positive while charging already
     return metric in ("battery_power", "battery.power") and ("solarnet" in eid or "fronius" in eid)
+
+
+def is_half(entity_id: str | None) -> bool:
+    """One of two positive sensors (grid import, battery charge) rather than one signed sensor."""
+    e = (entity_id or "").lower()
+    return "import" in e or ("charge" in e and "discharge" not in e and "state_of_charge" not in e)
 
 
 NOT_USED = ""

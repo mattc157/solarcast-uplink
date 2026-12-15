@@ -57,7 +57,7 @@ async def send_history(hass: HomeAssistant, entry: ConfigEntry, client: SolarCas
     if not items:
         return
     start = dt_util.utcnow() - timedelta(days=days)
-    ids = {i["entity_id"] for i in items}
+    ids = {i["entity_id"] for i in items} | {i["minus"] for i in items if i.get("minus")}
     uplink.history_note = "reading Home Assistant's history"
     stats = await get_instance(hass).async_add_executor_job(
         statistics_during_period, hass, start, None, ids, "hour",
@@ -68,6 +68,7 @@ async def send_history(hass: HomeAssistant, entry: ConfigEntry, client: SolarCas
         if item.get("lifetime"):
             rows.extend(_lifetime_rows(item, stats.get(item["entity_id"], [])))
             continue
+        minus = {s["start"]: s.get("mean") for s in stats.get(item.get("minus") or "", [])}
         for s in stats.get(item["entity_id"], []):
             t0 = s["start"]
             t0 = dt_util.utc_from_timestamp(t0) if isinstance(t0, (int, float)) else t0
@@ -81,6 +82,9 @@ async def send_history(hass: HomeAssistant, entry: ConfigEntry, client: SolarCas
                     v = s.get("state")
             if v is None:
                 continue
+            if item.get("minus"):  # two positive sensors: in - out, hour by hour
+                m = minus.get(s["start"])
+                v = abs(float(v)) - abs(float(m or 0.0))
             rows.append({"metric": item["metric"], "ts": iso(ts), "value": shape(item, float(v))})
     rows.sort(key=lambda r: r["ts"])
     if not rows:

@@ -23,6 +23,8 @@ Every sensor box is a dropdown that lists the sensors that could fit, **with wha
    - **Simple** suits most homes: solar, house, grid and battery, the day's totals, and the size of your system.
    - **Advanced** adds each inverter (up to 3), solar array (up to 8), battery (up to 3) and device such as an EV charger or hot water (up to 8), each with its own sensors and details. Choose it if your panels face different ways, or you have more than one inverter or battery.
 3. **Power right now**: solar, house, grid, battery and battery charge (%). Our best guesses are filled in for you.
+   If grid or battery power comes as **two positive sensors** (grid import and export, battery charge and discharge, as on a Fronius GEN24), choose the import/charge one in the first box and the export/discharge one in the box under it: SolarCast gets in minus out. These are picked for you when that's all there is.
+   A solar or battery power sensor that goes unknown (a Fronius at night) is sent as 0, so the app doesn't keep showing the last reading.
    SolarCast wants the grid **positive while buying** and the battery **positive while charging**. Tick "flip the sign" if your sensor works the other way round. (Fronius's own integration shows the battery the other way round, so its box comes ticked.)
 4. **Today's totals**: daily energy counters. A meter that counts forever (such as a smart meter's import and export) works too: tick it under "Counters that count forever", and each day is worked out from it.
 5. **Extra details** (optional): energy in the battery, battery reserve (from a sensor, or a fixed number such as 20%), grid voltage and frequency.

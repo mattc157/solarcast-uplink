@@ -34,7 +34,7 @@ from .const import (
     ROLE_BY_METRIC, ROLES,
 )
 from .mapping import (
-    NOT_USED, choices, describe, guess_invert, looks_lifetime, migrate, new_key, now_text, plan, shape, show,
+    NOT_USED, choices, describe, guess_invert, is_half, looks_lifetime, reading, migrate, new_key, now_text, plan, shape, show,
     snapshot, suggest, to_number,
 )
 
@@ -73,7 +73,7 @@ PART_META: dict[str, list[tuple[str, Any]]] = {
     "inverter": [("rated_kw", number(0, 100, 0.1, "kW")), ("model", TEXT)],
     "array": [("kwp", number(0, 100, 0.01, "kWp")), ("facing", FACING_SEL), ("tilt", number(0, 90, 1, "°")),
               ("panels", number(0, 500, 1, "panels"))],
-    "battery": [("capacity_kwh", number(0, 500, 0.1, "kWh")), ("model", TEXT)],
+    "battery": [("capacity_kwh", number(0, 500, 0.1, "kWh")), ("new_kwh", number(0, 500, 0.1, "kWh")), ("model", TEXT)],
     "device": [],
 }
 
@@ -128,6 +128,11 @@ class _Setup:
             taken = set(mapping.values())
             for metric, eid in suggest(self.hass, [m for m in metrics if m not in mapping], taken).items():
                 mapping[metric] = eid
+            # a pair's second sensor only belongs when the first is one half (grid import, battery charge)
+            for metric in metrics:
+                partner = ROLE_BY_METRIC[metric].get("pair_of")
+                if partner and not self._opts.get(f"_seen_{step}") and not is_half(mapping.get(partner)):
+                    mapping.pop(metric, None)
             for metric in INVERT_FIELD:
                 if metric in metrics and metric not in inv:
                     inv[metric] = guess_invert(self.hass, metric, mapping.get(metric))
@@ -177,8 +182,14 @@ class _Setup:
             if not eid:
                 continue
             role = ROLE_BY_METRIC[metric]
+            if role.get("pair_of"):
+                continue  # shown together with its first half
             label = SAY_METRIC.get(metric, metric.replace("_", " "))
-            v = to_number(self.hass.states.get(eid), role["kind"])
+            pair = mapping.get(f"{metric}_out")
+            v = reading(self.hass, {"entity_id": eid, "kind": role["kind"], "minus": pair,
+                                    "zero": metric in ("pv_power", "battery_power")})
+            if pair:
+                label += " (in − out)"
             if v is None:
                 lines.append(f"- {label}: **{now_text(self.hass, eid, role['kind'])}**")
                 continue
@@ -192,6 +203,9 @@ class _Setup:
             if metric == "battery_power" and v:
                 words = "charging " if v > 0 else "giving power "
             lines.append(f"- {label}: {words}**{show(abs(v) if words else v, role['kind'])}**")
+        if step == "totals" and not lines:
+            lines.append("- No counters chosen. That's fine: SolarCast works out the day's totals from the power "
+                         "readings instead, a little less exactly.")
         if step == "extras" and not mapping.get("battery_reserve") and self._opts.get(OPT_RESERVE_FIXED) is not None:
             lines.append(f"- battery reserve: typed in, **{self._opts[OPT_RESERVE_FIXED]:.0f} %**")
         return ("**As SolarCast will see them:**\n" + "\n".join(lines)) if lines else ""
@@ -411,7 +425,7 @@ class _Setup:
                     part["type"] = user_input.get("type") or "other"
                 self._editing = part
                 now = (tuple(sorted(part["sensors"].items())), tuple(sorted(part["invert"].items())))
-                if now == self._opts.get("_shown_part"):
+                if now == self._opts.get("_shown_part") or not part["sensors"]:
                     return await self._pick(kind, None)
                 note = CHECK_AGAIN  # show what the new choices read before going back to the list
         if part is not None and part in self._parts():
@@ -517,6 +531,7 @@ class _Setup:
                 "rated_kw": lambda v: f"{v:g} kW", "capacity_kwh": lambda v: f"{v:g} kWh", "kwp": lambda v: f"{v:g} kWp",
                 "facing": lambda v: f"facing {facing.get(v, v)}", "tilt": lambda v: f"tilted {v:.0f}°",
                 "panels": lambda v: f"{v:.0f} panels", "model": lambda v: str(v),
+                "new_kwh": lambda v: f"{v:g} kWh when new",
                 "inverter": lambda v: f"on {inv_names.get(v, v)}",
             }
             kinds = {"inverter": "Inverter", "array": "Array", "battery": "Battery", "device": "Device"}
