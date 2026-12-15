@@ -48,6 +48,7 @@ class Uplink:
         self.last_error: str | None = None
         self.dropped = 0
         self.history_note: str | None = None
+        self.site_note: str | None = None
         self._last_capture: datetime | None = None
         self._captured: tuple[dict, dict] | None = None
         self._not_before: datetime | None = None
@@ -222,6 +223,7 @@ class Uplink:
             "readings_dropped": self.dropped,
             "every_seconds": self.every,
             "history": self.history_note,
+            "installation_details": self.site_note,
             "midnight_values": self.baselines,
             "sending": [{"metric": i["metric"], "from": i["entity_id"] or f"typed in: {i.get('value')}", "inverted": i["invert"]}
                         for i in self.items],

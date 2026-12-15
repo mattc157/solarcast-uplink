@@ -1,6 +1,9 @@
-"""Reading the chosen sensors and turning them into SolarCast's units and signs; suggesting sensors for each role."""
+"""Reading the chosen sensors and turning them into SolarCast's units and signs; suggesting sensors for each role;
+the dropdown lists (each sensor shown with what it reads right now); the installation details sent to SolarCast."""
 from __future__ import annotations
 
+import hashlib
+import json
 import math
 import re
 from typing import Any
@@ -10,12 +13,17 @@ from homeassistant.core import HomeAssistant, State
 from homeassistant.helpers import device_registry as dr, entity_registry as er
 
 from .const import (
-    DAILY_WORDS, ENERGY_UNITS, OPT_LIFETIME, OPT_RESERVE_FIXED, OPT_ARRAYS, OPT_BATTERY_STATUS, OPT_INVERT, OPT_INVERTER_STATUS, OPT_INVERTERS, OPT_MAP,
-    POWER_UNITS, ROLE_BY_METRIC, ROLES,
+    DAILY_WORDS, DEVICE_ICON, FACING, FORECAST_ROLES, OPT_ARRAYS, OPT_BATTERY_STATUS, OPT_DETAIL, OPT_FORECAST,
+    OPT_INVERT, OPT_INVERTER_STATUS, OPT_INVERTERS, OPT_LIFETIME, OPT_LOCATION, OPT_MAP, OPT_PARTS, OPT_RESERVE_FIXED,
+    OPT_SYSTEM, PART_FIELDS, PART_SIGNED, ROLE_BY_METRIC, SHOW_UNIT, UNITS,
 )
 
 BAD_STATES = {STATE_UNAVAILABLE, STATE_UNKNOWN, "", "none", "None"}
+FIELD_KIND = {kind: {f: k for f, k, _ in fields} for kind, fields in PART_FIELDS.items()}
+FIELD_WORDS = {kind: {f: w for f, _, w in fields} for kind, fields in PART_FIELDS.items()}
 
+
+# ---- numbers ----
 
 def to_number(state: State | None, kind: str) -> float | None:
     """A state as a number in SolarCast's unit for its kind, or None if it can't be used."""
@@ -27,26 +35,51 @@ def to_number(state: State | None, kind: str) -> float | None:
         return None
     if not math.isfinite(value):
         return None
-    unit = state.attributes.get("unit_of_measurement")
-    if kind == "power":
-        value *= POWER_UNITS.get(unit, 1.0)
-    elif kind == "energy":
-        value *= ENERGY_UNITS.get(unit, 1.0)
-    return value
+    return convert(value, state.attributes.get("unit_of_measurement"), kind)
+
+
+def convert(value: float, unit: str | None, kind: str) -> float:
+    factor = UNITS.get(kind, {}).get(unit, 1.0)
+    if factor == "F":
+        return (value - 32) * 5 / 9
+    if factor == "K":
+        return value - 273.15
+    return value * factor
 
 
 def unit_fits(unit: str | None, kind: str) -> bool:
-    if kind == "power":
-        return unit in POWER_UNITS
-    if kind == "energy":
-        return unit in ENERGY_UNITS
+    if kind in ("text", "fixed", "attr"):
+        return True
+    return unit in UNITS.get(kind, {})
+
+
+def show(value: float, kind: str) -> str:
+    """A reading as a person would say it: 3.42 kW, 64 %, 12.3 kWh."""
+    unit = SHOW_UNIT.get(kind, "")
     if kind == "percent":
-        return unit == "%"
-    if kind == "voltage":
-        return unit in ("V", "kV")
+        return f"{value:.0f} %"
+    if kind == "power":
+        return f"{value:,.2f} {unit}"
+    if kind == "energy":
+        return f"{value:,.2f} {unit}" if abs(value) < 1000 else f"{value:,.0f} {unit}"
     if kind == "frequency":
-        return unit == "Hz"
-    return True
+        return f"{value:.2f} {unit}"
+    return f"{value:,.1f} {unit}".strip()
+
+
+def now_text(hass: HomeAssistant, entity_id: str | None, kind: str) -> str:
+    """What a sensor reads right now, in SolarCast's unit (before any sign flip)."""
+    st = hass.states.get(entity_id) if entity_id else None
+    if st is None:
+        return "doesn't exist"
+    if st.state in BAD_STATES:
+        return f"{st.state or 'no reading'} now"
+    if kind == "text":
+        return f"“{st.state[:40]}”"
+    v = to_number(st, kind)
+    if v is None:
+        return f"“{st.state[:20]}”, not a number"
+    return show(v, kind)
 
 
 def _slug(text: str) -> str:
@@ -54,37 +87,53 @@ def _slug(text: str) -> str:
     return s[:32].strip("_") or "x"
 
 
-def part_key(hass: HomeAssistant, entity_id: str) -> str:
-    """A short key for an array/inverter/battery: its device's name, else the sensor's name."""
-    ent = er.async_get(hass).async_get(entity_id)
-    if ent and ent.device_id:
-        dev = dr.async_get(hass).async_get(ent.device_id)
-        if dev:
-            return _slug(dev.name_by_user or dev.name or "")
+def new_key(name: str, taken: set[str]) -> str:
+    key, base, n = _slug(name), _slug(name), 2
+    while key in taken:
+        key = f"{base[:29]}_{n}"
+        n += 1
+    return key
+
+
+# ---- 0.1.x options -> parts ----
+
+def _legacy_key(hass: HomeAssistant, entity_id: str, by_name: bool) -> str:
+    if not by_name:
+        ent = er.async_get(hass).async_get(entity_id)
+        if ent and ent.device_id:
+            dev = dr.async_get(hass).async_get(ent.device_id)
+            if dev:
+                return _slug(dev.name_by_user or dev.name or "")
     st = hass.states.get(entity_id)
-    name = (st.attributes.get("friendly_name") if st else None) or entity_id.split(".", 1)[-1]
-    return _slug(name)
+    return _slug((st.attributes.get("friendly_name") if st else None) or entity_id.split(".", 1)[-1])
 
 
-def _unique_keys(hass: HomeAssistant, entity_ids: list[str], by_name: bool = False) -> list[tuple[str, str]]:
-    out, used = [], set()
-    for eid in entity_ids:
-        if by_name:
-            st = hass.states.get(eid)
-            key = _slug((st.attributes.get("friendly_name") if st else None) or eid.split(".", 1)[-1])
-        else:
-            key = part_key(hass, eid)
-        base, n = key, 2
-        while key in used:
-            key = f"{base[:29]}_{n}"
-            n += 1
-        used.add(key)
-        out.append((eid, key))
-    return out
+def migrate(hass: HomeAssistant, options: dict) -> dict:
+    """0.1.x kept arrays/inverters/status sensors as plain lists; 0.2 keeps parts. Same metric keys as before."""
+    o = dict(options)
+    parts: list[dict] = [dict(p) for p in (o.get(OPT_PARTS) or [])]
+    legacy = [(OPT_ARRAYS, "array", "power", True), (OPT_INVERTERS, "inverter", "power", False),
+              (OPT_INVERTER_STATUS, "inverter", "status", False), (OPT_BATTERY_STATUS, "battery", "status", False)]
+    for opt, kind, field, by_name in legacy:
+        for eid in o.pop(opt, None) or []:
+            key = _legacy_key(hass, eid, by_name)
+            part = next((p for p in parts if p["kind"] == kind and p["key"] == key), None)
+            if part is None:
+                st = hass.states.get(eid)
+                part = {"kind": kind, "key": key, "name": (st.attributes.get("friendly_name") if st else None) or key,
+                        "sensors": {}, "invert": {}, "meta": {}}
+                parts.append(part)
+            part["sensors"][field] = eid
+    o[OPT_PARTS] = parts
+    o.setdefault(OPT_DETAIL, "advanced" if parts else "simple")
+    return o
 
+
+# ---- what to send ----
 
 def plan(hass: HomeAssistant, options: dict) -> list[dict]:
-    """Every sensor to send: [{entity_id, metric, kind, abs, invert}] (kind "text" for status words)."""
+    """Every reading to send: [{entity_id, metric, kind, abs, invert, lifetime?, attr?, value?}]."""
+    options = migrate(hass, options)
     out: list[dict] = []
     inv = options.get(OPT_INVERT, {})
     lifetime = set(options.get(OPT_LIFETIME) or [])
@@ -98,15 +147,34 @@ def plan(hass: HomeAssistant, options: dict) -> list[dict]:
     if fixed is not None and not (options.get(OPT_MAP) or {}).get("battery_reserve"):
         out.append({"entity_id": None, "metric": "battery_reserve", "kind": "fixed", "value": float(fixed),
                     "abs": False, "invert": False})
-    # arrays are named after the sensor (several arrays often share one inverter device)
-    for eid, key in _unique_keys(hass, options.get(OPT_ARRAYS) or [], by_name=True):
-        out.append({"entity_id": eid, "metric": f"array.{key}.power", "kind": "power", "abs": True, "invert": False})
-    for eid, key in _unique_keys(hass, options.get(OPT_INVERTERS) or []):
-        out.append({"entity_id": eid, "metric": f"inverter.{key}.power", "kind": "power", "abs": True, "invert": False})
-    for eid, key in _unique_keys(hass, options.get(OPT_INVERTER_STATUS) or []):
-        out.append({"entity_id": eid, "metric": f"inverter.{key}.status", "kind": "text", "abs": False, "invert": False})
-    for eid, key in _unique_keys(hass, options.get(OPT_BATTERY_STATUS) or []):
-        out.append({"entity_id": eid, "metric": f"battery.{key}.status", "kind": "text", "abs": False, "invert": False})
+    plain_taken = {i["metric"] for i in out}
+    for part in options.get(OPT_PARTS) or []:
+        kind, key = part["kind"], part["key"]
+        for field, eid in (part.get("sensors") or {}).items():
+            fkind = FIELD_KIND.get(kind, {}).get(field)
+            if not eid or not fkind:
+                continue
+            out.append({"entity_id": eid, "metric": f"{kind}.{key}.{field}", "kind": fkind,
+                        "abs": fkind == "power" and (kind, field) not in PART_SIGNED,
+                        "invert": bool((part.get("invert") or {}).get(field))})
+            # an EV charger / hot water cylinder also fills SolarCast's own EV and hot water figures (the first one)
+            plain = None
+            if part.get("type") == "ev_charger":
+                plain = {"power": "ev_power", "today": "today_ev", "session": "ev_session_kwh"}.get(field)
+            elif part.get("type") == "hot_water" and field == "power":
+                plain = "hot_water_power"
+            if plain and plain not in plain_taken:
+                plain_taken.add(plain)
+                out.append({"entity_id": eid, "metric": plain, "kind": fkind, "abs": True, "invert": False})
+    for metric, eid in (options.get(OPT_FORECAST) or {}).items():
+        if not eid or metric not in FORECAST_ROLES:
+            continue
+        kind = FORECAST_ROLES[metric][0]
+        out.append({"entity_id": eid, "metric": metric, "kind": kind, "abs": True, "invert": False})
+        if metric in ("solcast_today", "solcast_tomorrow"):  # Solcast keeps its low and high days as attributes
+            for attr, suffix in (("estimate10", "_low"), ("estimate90", "_high")):
+                out.append({"entity_id": eid, "metric": metric + suffix, "kind": "attr", "attr": attr,
+                            "abs": True, "invert": False})
     return out
 
 
@@ -129,6 +197,14 @@ def snapshot(hass: HomeAssistant, items: list[dict],
             values[item["metric"]] = item["value"]
             continue
         st = hass.states.get(item["entity_id"])
+        if item["kind"] == "attr":
+            try:
+                v = float(st.attributes.get(item["attr"])) if st is not None else None
+            except (TypeError, ValueError):
+                v = None
+            if v is not None and math.isfinite(v):
+                values[item["metric"]] = shape(item, v)
+            continue
         if item["kind"] == "text":
             if st is not None and st.state not in BAD_STATES:
                 texts[item["metric"]] = st.state[:100]
@@ -154,7 +230,45 @@ def looks_lifetime(hass: HomeAssistant, entity_id: str | None) -> bool:
     return not any(w in hay for w in DAILY_WORDS) and not hay.endswith("_day")
 
 
-# ---- suggestions for the setup screens ----
+# ---- installation details for SolarCast (PUT /site) ----
+
+def site_body(options: dict) -> dict[str, Any]:
+    detail = options.get(OPT_DETAIL) or "simple"
+    loc = options.get(OPT_LOCATION)
+    parts: list[dict] = []
+    body: dict[str, Any] = {"detail": detail, "location": loc, "parts": parts}
+    if detail == "simple":
+        system = options.get(OPT_SYSTEM) or {}
+        meta = {}
+        if system.get("kwp"):
+            meta["kwp"] = system["kwp"]
+        if system.get("facing") in FACING:
+            meta["azimuth"] = FACING[system["facing"]]
+        if system.get("tilt") is not None:
+            meta["tilt"] = system["tilt"]
+        if meta:
+            parts.append({"kind": "array", "key": "solar", "name": "Solar panels", "meta": meta})
+        if system.get("inverter_kw"):
+            parts.append({"kind": "inverter", "key": "main", "name": "Inverter", "meta": {"rated_kw": system["inverter_kw"]}})
+        if system.get("battery_kwh"):
+            parts.append({"kind": "battery", "key": "main", "name": "Battery", "meta": {"capacity_kwh": system["battery_kwh"]}})
+        return body
+    for p in options.get(OPT_PARTS) or []:
+        meta = {k: v for k, v in (p.get("meta") or {}).items() if v not in (None, "")}
+        if p["kind"] == "array" and meta.get("facing") in FACING and "azimuth" not in meta:
+            meta["azimuth"] = FACING[meta["facing"]]
+        meta.pop("facing", None)
+        if p["kind"] == "device":
+            meta.setdefault("icon", DEVICE_ICON.get(p.get("type") or "other", "mdi:flash"))
+        parts.append({"kind": p["kind"], "key": p["key"], "name": p.get("name") or p["key"], "meta": meta})
+    return body
+
+
+def site_hash(body: dict) -> str:
+    return hashlib.sha256(json.dumps(body, sort_keys=True).encode()).hexdigest()[:16]
+
+
+# ---- suggestions and dropdown lists for the setup screens ----
 
 def _haystack(st: State) -> str:
     return (st.entity_id + " " + str(st.attributes.get("friendly_name") or "")).lower().replace(" ", "_")
@@ -176,9 +290,9 @@ def _score(role: dict, st: State) -> int:
     if hits == 0:
         return -1
     score = hits * 2
-    if role["dc"] and a.get("device_class") in role["dc"]:
+    if role.get("dc") and a.get("device_class") in role["dc"]:
         score += 3
-    if role["kind"] == "energy" and role["step"] == "totals":
+    if role["kind"] == "energy" and role.get("step") == "totals":
         if a.get("state_class") in ("total_increasing", "total"):
             score += 1
         if any(w in hay for w in DAILY_WORDS) or hay.endswith("_day"):
@@ -193,7 +307,12 @@ def suggest(hass: HomeAssistant, metrics: list[str], taken: set[str]) -> dict[st
     states = hass.states.async_all("sensor")
     out: dict[str, str] = {}
     for metric in metrics:
-        role = ROLE_BY_METRIC[metric]
+        role = ROLE_BY_METRIC.get(metric)
+        if role is None and metric in FORECAST_ROLES:
+            kind, words, avoid = FORECAST_ROLES[metric]
+            role = {"kind": kind, "words": words, "avoid": avoid, "must": [["solcast", "forecast"]]}
+        if role is None:
+            continue
         best, best_score = None, 0
         for st in states:
             if st.entity_id in taken:
@@ -212,13 +331,56 @@ def guess_invert(hass: HomeAssistant, metric: str, entity_id: str | None) -> boo
     if not entity_id:
         return False
     eid = entity_id.lower()
-    if metric == "battery_power" and ("solarnet" in eid or "fronius" in eid):
-        return True
-    return False
+    return metric in ("battery_power", "battery.power") and ("solarnet" in eid or "fronius" in eid)
 
 
-def describe(values: dict[str, float], texts: dict[str, str]) -> str:
-    """The check screen: what would be sent right now, in plain words."""
+NOT_USED = ""
+
+
+def choices(hass: HomeAssistant, kind: str, words: list[str] | None = None, current: str | None = None,
+            avoid: list[str] | None = None) -> list[dict[str, str]]:
+    """The dropdown for one sensor: every sensor that could fit, each shown with what it reads right now.
+    Likely matches first, then the rest A to Z. The first entry is "Not used"."""
+    words = words or []
+    avoid = avoid or []
+    rows: list[tuple[int, str, str]] = []
+    domains = ("sensor", "select", "text", "input_select") if kind == "text" else ("sensor", "input_number", "number")
+    for st in hass.states.async_all(domains):
+        a = st.attributes
+        if a.get("restored"):
+            continue
+        unit = a.get("unit_of_measurement")
+        if kind == "text":
+            if unit is not None:
+                continue
+            try:
+                float(st.state)
+                continue  # a number, not words
+            except (TypeError, ValueError):
+                pass
+        elif not unit_fits(unit, kind):
+            continue
+        hay = _haystack(st)
+        score = sum(2 for w in words if w in hay) - sum(3 for w in avoid if w in hay)
+        if st.state in BAD_STATES:
+            score -= 1
+        name = str(a.get("friendly_name") or st.entity_id)
+        label = f"{name} — {now_text(hass, st.entity_id, kind)}  ·  {st.entity_id}"
+        rows.append((score, label, st.entity_id))
+    rows.sort(key=lambda r: (-(r[0] > 0), -r[0] if r[0] > 0 else 0, r[1].lower()))
+    out = [{"value": NOT_USED, "label": "— Not used —"}]
+    out += [{"value": eid, "label": label} for _, label, eid in rows]
+    if current and not any(o["value"] == current for o in out):
+        out.insert(1, {"value": current, "label": f"{current} — {now_text(hass, current, kind)} (doesn't fit: check it)"})
+    return out
+
+
+# ---- the check screen ----
+
+def describe(values: dict[str, float], texts: dict[str, str], names: dict[str, str] | None = None) -> str:
+    """What would be sent right now, in plain words. names: "kind.key" -> the part's name."""
+    names = names or {}
+
     def kw(v: float) -> str:
         return f"{abs(v):.2f} kW"
 
@@ -235,10 +397,11 @@ def describe(values: dict[str, float], texts: dict[str, str]) -> str:
         lines.append(f"- Battery: {'charging' if b > 0 else 'giving power' if b < 0 else 'resting'} {kw(b) if b else ''}".rstrip())
     if "battery_soc" in values:
         lines.append(f"- Battery charge: {values['battery_soc']:.0f}%")
-    names = {"today_pv": "Solar today", "today_load": "House today", "today_import": "Bought today",
+    plain = {"today_pv": "Solar today", "today_load": "House today", "today_import": "Bought today",
              "today_export": "Sold today", "today_charge": "Battery charged today",
-             "today_discharge": "Battery gave today", "battery_kwh": "Battery stored"}
-    for m, label in names.items():
+             "today_discharge": "Battery gave today", "battery_kwh": "Battery stored",
+             "solcast_today": "Forecast today", "solcast_tomorrow": "Forecast tomorrow"}
+    for m, label in plain.items():
         if m in values:
             lines.append(f"- {label}: {values[m]:.2f} kWh")
     if "battery_reserve" in values:
@@ -247,22 +410,30 @@ def describe(values: dict[str, float], texts: dict[str, str]) -> str:
         lines.append(f"- Grid voltage: {values['grid.grid.voltage']:.0f} V")
     if "grid.grid.frequency" in values:
         lines.append(f"- Grid frequency: {values['grid.grid.frequency']:.2f} Hz")
+    # parts, grouped
+    groups: dict[str, list[str]] = {}
     for m, v in values.items():
-        if m.startswith(("array.", "inverter.")):
-            kind, key, _ = m.split(".")
-            lines.append(f"- {'Array' if kind == 'array' else 'Inverter'} {key}: {kw(v)}")
+        parts = m.split(".")
+        if len(parts) != 3 or parts[0] == "grid":
+            continue
+        kind, key, field = parts
+        fk = FIELD_KIND.get(kind, {}).get(field, "")
+        groups.setdefault(f"{kind}.{key}", []).append(f"{field.replace('_', ' ')} {show(v, fk) if fk else v}")
     for m, t in texts.items():
-        kind, key, _ = m.split(".")
-        lines.append(f"- {kind.capitalize()} {key} status: {t}")
+        parts = m.split(".")
+        if len(parts) == 3:
+            groups.setdefault(f"{parts[0]}.{parts[1]}", []).append(f"{parts[2]} “{t}”")
+    for k, bits in groups.items():
+        kind = k.split(".")[0]
+        lines.append(f"- {kind.capitalize()} {names.get(k, k.split('.')[1])}: " + ", ".join(bits))
     # a balance check catches a sign the wrong way round
     need = {"pv_power", "load_power", "grid_power", "battery_power"}
     if need <= values.keys():
         gap = values["pv_power"] + values["grid_power"] - values["battery_power"] - values["load_power"]
+        lines.append("")
         if abs(gap) > max(0.5, 0.25 * max(values["load_power"], 0.1)):
-            lines.append("")
             lines.append(f"**These don't add up** (solar + grid − battery − house is {gap:+.2f} kW, it should be close to 0). "
-                         "A sign may be the wrong way round: check the grid and battery invert boxes.")
+                         "A sign may be the wrong way round: check the grid and battery “flip the sign” boxes.")
         else:
-            lines.append("")
             lines.append("Solar, grid, battery and house add up, so the signs look right.")
-    return "\n".join(lines) if lines else "Nothing is mapped yet, or the chosen sensors have no readings right now."
+    return "\n".join(lines) if lines else "Nothing is chosen yet, or the chosen sensors have no readings right now."

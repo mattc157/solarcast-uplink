@@ -71,4 +71,5 @@ class Connection(_Base):
     def extra_state_attributes(self):
         u = self.uplink
         return {"last_problem": u.last_error, "readings_waiting": len(u.buffer),
-                "readings_dropped": u.dropped, "past_readings": u.history_note}
+                "readings_dropped": u.dropped, "past_readings": u.history_note,
+                "system_details": u.site_note}

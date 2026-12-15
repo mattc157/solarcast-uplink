@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "Connect to SolarCast",
-        "description": "SolarCast will show your solar, battery and grid in its app. This Home Assistant sends only the sensors you choose in the next steps. It sends out over the internet and nothing reaches in. Remove this integration and the sending stops.\n\nThe pairing code comes from the person who runs your SolarCast station.",
+        "description": "SolarCast shows your solar, battery and grid in its app. This Home Assistant sends only the sensors you choose in the next steps. It only sends out, over the internet: nothing can reach in or change anything here. Remove this integration and the sending stops.\n\nThe pairing code comes from the person who runs your SolarCast station.",
         "data": {
           "url": "SolarCast address",
           "code": "Pairing code"
@@ -15,7 +15,7 @@
       },
       "power": {
         "title": "Power right now",
-        "description": "Choose the sensors that show power at this moment. We've filled in our best guesses; check each one. Leave a box empty if you don't have that sensor.\n\n{current}",
+        "description": "Choose the sensors that show power at this moment. Each list shows every sensor that could fit, with what it reads right now, so you can spot the right one. Likely matches come first. You can type to search. Our best guesses are already chosen; check each one, and leave a box on “Not used” if you don't have that sensor.\n\n{current}",
         "data": {
           "pv_power": "Solar power",
           "load_power": "House power",
@@ -37,7 +37,7 @@
       },
       "totals": {
         "title": "Today's totals",
-        "description": "Choose the counters that add up energy, in Wh or kWh. A counter that goes back to 0 each midnight is fine, and so is one that counts forever (like a smart meter's import and export); for those, tick them in the last box and SolarCast's daily figures are worked out from them. All optional.\n\n{current}",
+        "description": "Choose the counters that add up energy, in Wh or kWh. A counter that goes back to 0 at midnight is fine, and so is one that counts forever (like a smart meter's import and export); tick those in the last box and the daily figures are worked out from them. All optional.\n\n{current}",
         "data": {
           "today_pv": "Solar today",
           "today_load": "House today",
@@ -59,16 +59,12 @@
       },
       "extras": {
         "title": "Extra details",
-        "description": "All optional. These fill in SolarCast's battery, grid, array and inverter details.\n\n{current}",
+        "description": "All optional. These fill in SolarCast's battery and grid details.\n\n{current}",
         "data": {
           "battery_kwh": "Energy in the battery",
           "battery_reserve": "Battery reserve (%)",
           "grid_voltage": "Grid voltage",
           "grid_frequency": "Grid frequency",
-          "arrays": "Solar arrays",
-          "inverters": "Inverters",
-          "inverter_status": "Inverter status",
-          "battery_status": "Battery status",
           "battery_reserve_fixed": "Or type the battery reserve (%)"
         },
         "data_description": {
@@ -76,16 +72,12 @@
           "battery_reserve": "A sensor for the level the battery stops at, in %. If there isn't one, type the number in the next box instead.",
           "grid_voltage": "Mains voltage, in V.",
           "grid_frequency": "Mains frequency, in Hz.",
-          "arrays": "One power sensor for each array or string, if you have them. Each one is shown by its sensor's name.",
-          "inverters": "Each inverter's AC output power, if you have more than one or want them listed.",
-          "inverter_status": "A sensor that shows the inverter's state in words, such as \"Running\".",
-          "battery_status": "A sensor that shows the battery's state in words, such as \"Charging\".",
           "battery_reserve_fixed": "Only used when no reserve sensor is picked above. For example 20. Leave it empty to not send a reserve."
         }
       },
       "check": {
         "title": "Check the readings",
-        "description": "This is what would go to SolarCast right now:\n\n{readings}\n\nIf something looks wrong, untick the box below and press Submit to go back and change it.",
+        "description": "This is what would go to SolarCast right now:\n\n{readings}\n\nIf something looks wrong, untick the box below and press Submit to go back.",
         "data": {
           "looks_right": "These look right"
         }
@@ -103,6 +95,192 @@
         "data": {
           "code": "Pairing code"
         }
+      },
+      "detail": {
+        "title": "How much detail?",
+        "description": "**Simple** covers most homes: solar, house, grid and battery, the day's totals, and the size of your system.\n\n**Advanced** adds each inverter, solar array, battery and device separately (up to 3 inverters, 8 arrays, 3 batteries and 8 devices), each with its own readings and details. Choose it if you have panels facing different ways, more than one inverter or battery, or an EV charger you'd like shown. You can change this later with Configure.",
+        "menu_options": {
+          "simple": "Simple",
+          "advanced": "Advanced"
+        }
+      },
+      "system": {
+        "title": "Your system",
+        "description": "SolarCast uses these to forecast your solar and to draw your system. All optional, but the panel size, direction and tilt are needed for forecasts.",
+        "data": {
+          "kwp": "Panels, total",
+          "facing": "Panels face",
+          "tilt": "Panel tilt",
+          "inverter_kw": "Inverter size",
+          "battery_kwh": "Battery size"
+        },
+        "data_description": {
+          "kwp": "The total of all your panels, in kWp (for example 20 panels of 440 W is 8.8 kWp).",
+          "facing": "The main direction the panels face. If they face several ways, choose Advanced instead and add each array.",
+          "tilt": "How steep the panels are, from 0 (flat) to 90 (upright). A typical roof is 15 to 30.",
+          "inverter_kw": "The inverter's rated AC output, in kW.",
+          "battery_kwh": "How much the battery holds when full, in kWh."
+        }
+      },
+      "location": {
+        "title": "Location",
+        "description": "SolarCast uses your location for local weather and solar forecasts. Only a rough position is sent: it's rounded to about 1 km. Untick the box to not share it (then there's no local weather or forecast).",
+        "data": {
+          "share": "Share my rough location",
+          "where": "Location"
+        }
+      },
+      "hub": {
+        "title": "Your system in detail",
+        "description": "Choose what to set up. Come back to this list any time; press **Finish** when you're done.\n\n- Main readings: {main}\n- Inverters: {inverters}\n- Solar arrays: {arrays}\n- Batteries: {batteries}\n- Other devices: {devices}\n- Forecast: {forecast}\n- Location: {location}",
+        "menu_options": {
+          "main": "Main readings (solar, house, grid, battery, totals)",
+          "inverters": "Inverters",
+          "arrays": "Solar arrays",
+          "batteries": "Batteries",
+          "devices": "Other devices (EV charger, hot water, spa…)",
+          "forecast": "Forecast you already have (Solcast)",
+          "location": "Location",
+          "finish": "Finish and check"
+        }
+      },
+      "inverters": {
+        "title": "Inverters",
+        "description": "You have {count} of up to {max} inverters. Choose one to change, add one, or go back.",
+        "data": {
+          "choice": "What next?"
+        }
+      },
+      "arrays": {
+        "title": "Solar arrays",
+        "description": "You have {count} of up to {max} solar arrays. Choose one to change, add one, or go back.",
+        "data": {
+          "choice": "What next?"
+        }
+      },
+      "batteries": {
+        "title": "Batteries",
+        "description": "You have {count} of up to {max} batteries. Choose one to change, add one, or go back.",
+        "data": {
+          "choice": "What next?"
+        }
+      },
+      "devices": {
+        "title": "Devices",
+        "description": "You have {count} of up to {max} devices. Choose one to change, add one, or go back.",
+        "data": {
+          "choice": "What next?"
+        }
+      },
+      "part_inverter": {
+        "title": "Inverter",
+        "description": "Give it a name, then choose its sensors. Each list shows what each sensor reads right now. All sensors are optional.\n\n{current}",
+        "data": {
+          "name": "Name",
+          "power": "AC output now",
+          "pv_power": "DC solar in now",
+          "today": "Generated today",
+          "total": "Generated ever",
+          "temperature": "Temperature",
+          "status": "Status",
+          "voltage": "Grid voltage",
+          "current": "Grid current",
+          "frequency": "Grid frequency",
+          "rated_kw": "Rated output",
+          "model": "Model",
+          "remove": "Remove this inverter"
+        },
+        "data_description": {
+          "name": "For example “Fronius Symo” or “Garage inverter”.",
+          "power": "What it's putting out to the house and grid, in W or kW.",
+          "pv_power": "What the panels are feeding into it, if it reports that.",
+          "today": "Energy it made today (goes back to 0 at midnight).",
+          "total": "Its lifetime energy counter.",
+          "rated_kw": "Its rated AC output in kW, for forecasts and the gauges.",
+          "remove": "Tick and press Submit to take this inverter out."
+        }
+      },
+      "part_array": {
+        "title": "Solar array",
+        "description": "An array is a group of panels facing the same way (often one string or MPPT input). Give it a name, its sensors if you have them, and its details: SolarCast forecasts each array from its size, direction and tilt.\n\n{current}",
+        "data": {
+          "name": "Name",
+          "power": "Power now",
+          "today": "Generated today",
+          "voltage": "Voltage",
+          "current": "Current",
+          "kwp": "Panels, total",
+          "facing": "Faces",
+          "tilt": "Tilt",
+          "panels": "Number of panels",
+          "inverter": "Connected to",
+          "remove": "Remove this array"
+        },
+        "data_description": {
+          "name": "For example “North roof” or “Garage west”.",
+          "power": "This array's power, if your inverter reports each string or MPPT.",
+          "kwp": "This array's panels added up, in kWp.",
+          "tilt": "0 is flat, 90 is upright. A typical roof is 15 to 30.",
+          "inverter": "Which inverter these panels feed.",
+          "remove": "Tick and press Submit to take this array out."
+        }
+      },
+      "part_battery": {
+        "title": "Battery",
+        "description": "Give it a name, then choose its sensors. Each list shows what each sensor reads right now.\n\n{current}",
+        "data": {
+          "name": "Name",
+          "soc": "Charge (%)",
+          "power": "Power now",
+          "invert_power": "Flip the sign",
+          "kwh": "Energy in it now",
+          "today_charge": "Charged today",
+          "today_discharge": "Gave out today",
+          "temperature": "Temperature",
+          "status": "Status",
+          "voltage": "Voltage",
+          "capacity_kwh": "Capacity",
+          "model": "Model",
+          "remove": "Remove this battery"
+        },
+        "data_description": {
+          "name": "For example “Leaf pack” or “Powerwall”.",
+          "power": "SolarCast wants it positive while charging.",
+          "invert_power": "Tick if your sensor is positive while the battery is giving power.",
+          "capacity_kwh": "What it holds when full, in kWh.",
+          "remove": "Tick and press Submit to take this battery out."
+        }
+      },
+      "part_device": {
+        "title": "Other device",
+        "description": "Something that uses a lot of power and is worth showing, such as an EV charger, hot water cylinder or spa. Each list shows what each sensor reads right now.\n\n{current}",
+        "data": {
+          "name": "Name",
+          "type": "What is it?",
+          "power": "Power now",
+          "today": "Used today",
+          "session": "This charge",
+          "state": "State",
+          "remove": "Remove this device"
+        },
+        "data_description": {
+          "name": "For example “EV charger” or “Spa”.",
+          "session": "An EV charger: energy added since the car was plugged in.",
+          "state": "A sensor that says what it's doing, such as “Charging”.",
+          "remove": "Tick and press Submit to take this device out."
+        }
+      },
+      "forecast": {
+        "title": "Forecast you already have",
+        "description": "If this Home Assistant already runs the Solcast integration, SolarCast can show its forecast. Leave these on “Not used” otherwise: SolarCast can make its own forecast from your system's details and location.",
+        "data": {
+          "solcast_today": "Forecast today",
+          "solcast_tomorrow": "Forecast tomorrow",
+          "solcast_now": "Forecast power now"
+        },
+        "data_description": {
+          "solcast_today": "Solcast's forecast for today, in kWh. Its low and high estimates are sent too."
+        }
       }
     },
     "error": {
@@ -111,12 +289,13 @@
       "too_often": "Too many tries. Wait a minute and try again.",
       "unknown": "Something unexpected went wrong. Try again, and check Home Assistant's log if it keeps happening.",
       "wrong_station": "That code is for a different SolarCast station.",
-      "nothing_chosen": "Choose at least one sensor to send.",
       "wrong_unit_power": "This sensor isn't in W or kW, so it can't be a power reading.",
       "wrong_unit_energy": "This sensor isn't in Wh or kWh, so it can't be an energy counter.",
       "wrong_unit_percent": "This sensor isn't in %.",
       "wrong_unit_voltage": "This sensor isn't in V.",
-      "wrong_unit_frequency": "This sensor isn't in Hz."
+      "wrong_unit_frequency": "This sensor isn't in Hz.",
+      "name_needed": "Give it a name.",
+      "nothing_chosen": "Choose at least one sensor to send."
     },
     "abort": {
       "already_configured": "This SolarCast station is already set up here.",
@@ -127,7 +306,7 @@
     "step": {
       "power": {
         "title": "Power right now",
-        "description": "Choose the sensors that show power at this moment. We've filled in our best guesses; check each one. Leave a box empty if you don't have that sensor.\n\n{current}",
+        "description": "Choose the sensors that show power at this moment. Each list shows every sensor that could fit, with what it reads right now, so you can spot the right one. Likely matches come first. You can type to search. Our best guesses are already chosen; check each one, and leave a box on “Not used” if you don't have that sensor.\n\n{current}",
         "data": {
           "pv_power": "Solar power",
           "load_power": "House power",
@@ -149,7 +328,7 @@
       },
       "totals": {
         "title": "Today's totals",
-        "description": "Choose the counters that add up energy, in Wh or kWh. A counter that goes back to 0 each midnight is fine, and so is one that counts forever (like a smart meter's import and export); for those, tick them in the last box and SolarCast's daily figures are worked out from them. All optional.\n\n{current}",
+        "description": "Choose the counters that add up energy, in Wh or kWh. A counter that goes back to 0 at midnight is fine, and so is one that counts forever (like a smart meter's import and export); tick those in the last box and the daily figures are worked out from them. All optional.\n\n{current}",
         "data": {
           "today_pv": "Solar today",
           "today_load": "House today",
@@ -171,16 +350,12 @@
       },
       "extras": {
         "title": "Extra details",
-        "description": "All optional. These fill in SolarCast's battery, grid, array and inverter details.\n\n{current}",
+        "description": "All optional. These fill in SolarCast's battery and grid details.\n\n{current}",
         "data": {
           "battery_kwh": "Energy in the battery",
           "battery_reserve": "Battery reserve (%)",
           "grid_voltage": "Grid voltage",
           "grid_frequency": "Grid frequency",
-          "arrays": "Solar arrays",
-          "inverters": "Inverters",
-          "inverter_status": "Inverter status",
-          "battery_status": "Battery status",
           "battery_reserve_fixed": "Or type the battery reserve (%)"
         },
         "data_description": {
@@ -188,16 +363,198 @@
           "battery_reserve": "A sensor for the level the battery stops at, in %. If there isn't one, type the number in the next box instead.",
           "grid_voltage": "Mains voltage, in V.",
           "grid_frequency": "Mains frequency, in Hz.",
-          "arrays": "One power sensor for each array or string, if you have them. Each one is shown by its sensor's name.",
-          "inverters": "Each inverter's AC output power, if you have more than one or want them listed.",
-          "inverter_status": "A sensor that shows the inverter's state in words, such as \"Running\".",
-          "battery_status": "A sensor that shows the battery's state in words, such as \"Charging\".",
           "battery_reserve_fixed": "Only used when no reserve sensor is picked above. For example 20. Leave it empty to not send a reserve."
+        }
+      },
+      "detail": {
+        "title": "Change what SolarCast gets",
+        "description": "**Simple** covers most homes: solar, house, grid and battery, the day's totals, and the size of your system.\n\n**Advanced** adds each inverter, solar array, battery and device separately (up to 3 inverters, 8 arrays, 3 batteries and 8 devices), each with its own readings and details. Choose it if you have panels facing different ways, more than one inverter or battery, or an EV charger you'd like shown. You can change this later with Configure.",
+        "menu_options": {
+          "simple": "Simple",
+          "advanced": "Advanced"
+        }
+      },
+      "system": {
+        "title": "Your system",
+        "description": "SolarCast uses these to forecast your solar and to draw your system. All optional, but the panel size, direction and tilt are needed for forecasts.",
+        "data": {
+          "kwp": "Panels, total",
+          "facing": "Panels face",
+          "tilt": "Panel tilt",
+          "inverter_kw": "Inverter size",
+          "battery_kwh": "Battery size"
+        },
+        "data_description": {
+          "kwp": "The total of all your panels, in kWp (for example 20 panels of 440 W is 8.8 kWp).",
+          "facing": "The main direction the panels face. If they face several ways, choose Advanced instead and add each array.",
+          "tilt": "How steep the panels are, from 0 (flat) to 90 (upright). A typical roof is 15 to 30.",
+          "inverter_kw": "The inverter's rated AC output, in kW.",
+          "battery_kwh": "How much the battery holds when full, in kWh."
+        }
+      },
+      "location": {
+        "title": "Location",
+        "description": "SolarCast uses your location for local weather and solar forecasts. Only a rough position is sent: it's rounded to about 1 km. Untick the box to not share it (then there's no local weather or forecast).",
+        "data": {
+          "share": "Share my rough location",
+          "where": "Location"
+        }
+      },
+      "hub": {
+        "title": "Your system in detail",
+        "description": "Choose what to set up. Come back to this list any time; press **Finish** when you're done.\n\n- Main readings: {main}\n- Inverters: {inverters}\n- Solar arrays: {arrays}\n- Batteries: {batteries}\n- Other devices: {devices}\n- Forecast: {forecast}\n- Location: {location}",
+        "menu_options": {
+          "main": "Main readings (solar, house, grid, battery, totals)",
+          "inverters": "Inverters",
+          "arrays": "Solar arrays",
+          "batteries": "Batteries",
+          "devices": "Other devices (EV charger, hot water, spa…)",
+          "forecast": "Forecast you already have (Solcast)",
+          "location": "Location",
+          "finish": "Finish and check"
+        }
+      },
+      "inverters": {
+        "title": "Inverters",
+        "description": "You have {count} of up to {max} inverters. Choose one to change, add one, or go back.",
+        "data": {
+          "choice": "What next?"
+        }
+      },
+      "arrays": {
+        "title": "Solar arrays",
+        "description": "You have {count} of up to {max} solar arrays. Choose one to change, add one, or go back.",
+        "data": {
+          "choice": "What next?"
+        }
+      },
+      "batteries": {
+        "title": "Batteries",
+        "description": "You have {count} of up to {max} batteries. Choose one to change, add one, or go back.",
+        "data": {
+          "choice": "What next?"
+        }
+      },
+      "devices": {
+        "title": "Devices",
+        "description": "You have {count} of up to {max} devices. Choose one to change, add one, or go back.",
+        "data": {
+          "choice": "What next?"
+        }
+      },
+      "part_inverter": {
+        "title": "Inverter",
+        "description": "Give it a name, then choose its sensors. Each list shows what each sensor reads right now. All sensors are optional.\n\n{current}",
+        "data": {
+          "name": "Name",
+          "power": "AC output now",
+          "pv_power": "DC solar in now",
+          "today": "Generated today",
+          "total": "Generated ever",
+          "temperature": "Temperature",
+          "status": "Status",
+          "voltage": "Grid voltage",
+          "current": "Grid current",
+          "frequency": "Grid frequency",
+          "rated_kw": "Rated output",
+          "model": "Model",
+          "remove": "Remove this inverter"
+        },
+        "data_description": {
+          "name": "For example “Fronius Symo” or “Garage inverter”.",
+          "power": "What it's putting out to the house and grid, in W or kW.",
+          "pv_power": "What the panels are feeding into it, if it reports that.",
+          "today": "Energy it made today (goes back to 0 at midnight).",
+          "total": "Its lifetime energy counter.",
+          "rated_kw": "Its rated AC output in kW, for forecasts and the gauges.",
+          "remove": "Tick and press Submit to take this inverter out."
+        }
+      },
+      "part_array": {
+        "title": "Solar array",
+        "description": "An array is a group of panels facing the same way (often one string or MPPT input). Give it a name, its sensors if you have them, and its details: SolarCast forecasts each array from its size, direction and tilt.\n\n{current}",
+        "data": {
+          "name": "Name",
+          "power": "Power now",
+          "today": "Generated today",
+          "voltage": "Voltage",
+          "current": "Current",
+          "kwp": "Panels, total",
+          "facing": "Faces",
+          "tilt": "Tilt",
+          "panels": "Number of panels",
+          "inverter": "Connected to",
+          "remove": "Remove this array"
+        },
+        "data_description": {
+          "name": "For example “North roof” or “Garage west”.",
+          "power": "This array's power, if your inverter reports each string or MPPT.",
+          "kwp": "This array's panels added up, in kWp.",
+          "tilt": "0 is flat, 90 is upright. A typical roof is 15 to 30.",
+          "inverter": "Which inverter these panels feed.",
+          "remove": "Tick and press Submit to take this array out."
+        }
+      },
+      "part_battery": {
+        "title": "Battery",
+        "description": "Give it a name, then choose its sensors. Each list shows what each sensor reads right now.\n\n{current}",
+        "data": {
+          "name": "Name",
+          "soc": "Charge (%)",
+          "power": "Power now",
+          "invert_power": "Flip the sign",
+          "kwh": "Energy in it now",
+          "today_charge": "Charged today",
+          "today_discharge": "Gave out today",
+          "temperature": "Temperature",
+          "status": "Status",
+          "voltage": "Voltage",
+          "capacity_kwh": "Capacity",
+          "model": "Model",
+          "remove": "Remove this battery"
+        },
+        "data_description": {
+          "name": "For example “Leaf pack” or “Powerwall”.",
+          "power": "SolarCast wants it positive while charging.",
+          "invert_power": "Tick if your sensor is positive while the battery is giving power.",
+          "capacity_kwh": "What it holds when full, in kWh.",
+          "remove": "Tick and press Submit to take this battery out."
+        }
+      },
+      "part_device": {
+        "title": "Other device",
+        "description": "Something that uses a lot of power and is worth showing, such as an EV charger, hot water cylinder or spa. Each list shows what each sensor reads right now.\n\n{current}",
+        "data": {
+          "name": "Name",
+          "type": "What is it?",
+          "power": "Power now",
+          "today": "Used today",
+          "session": "This charge",
+          "state": "State",
+          "remove": "Remove this device"
+        },
+        "data_description": {
+          "name": "For example “EV charger” or “Spa”.",
+          "session": "An EV charger: energy added since the car was plugged in.",
+          "state": "A sensor that says what it's doing, such as “Charging”.",
+          "remove": "Tick and press Submit to take this device out."
+        }
+      },
+      "forecast": {
+        "title": "Forecast you already have",
+        "description": "If this Home Assistant already runs the Solcast integration, SolarCast can show its forecast. Leave these on “Not used” otherwise: SolarCast can make its own forecast from your system's details and location.",
+        "data": {
+          "solcast_today": "Forecast today",
+          "solcast_tomorrow": "Forecast tomorrow",
+          "solcast_now": "Forecast power now"
+        },
+        "data_description": {
+          "solcast_today": "Solcast's forecast for today, in kWh. Its low and high estimates are sent too."
         }
       },
       "check": {
         "title": "Check the readings",
-        "description": "This is what would go to SolarCast right now:\n\n{readings}\n\nIf something looks wrong, untick the box below and press Submit to go back and change it.",
+        "description": "This is what would go to SolarCast right now:\n\n{readings}\n\nIf something looks wrong, untick the box below and press Submit to go back.",
         "data": {
           "looks_right": "These look right"
         }
@@ -209,12 +566,13 @@
       "too_often": "Too many tries. Wait a minute and try again.",
       "unknown": "Something unexpected went wrong. Try again, and check Home Assistant's log if it keeps happening.",
       "wrong_station": "That code is for a different SolarCast station.",
-      "nothing_chosen": "Choose at least one sensor to send.",
       "wrong_unit_power": "This sensor isn't in W or kW, so it can't be a power reading.",
       "wrong_unit_energy": "This sensor isn't in Wh or kWh, so it can't be an energy counter.",
       "wrong_unit_percent": "This sensor isn't in %.",
       "wrong_unit_voltage": "This sensor isn't in V.",
-      "wrong_unit_frequency": "This sensor isn't in Hz."
+      "wrong_unit_frequency": "This sensor isn't in Hz.",
+      "name_needed": "Give it a name.",
+      "nothing_chosen": "Choose at least one sensor to send."
     }
   },
   "selector": {
@@ -236,6 +594,28 @@
         "today_export": "Sold to the grid",
         "today_charge": "Put into the battery",
         "today_discharge": "Taken from the battery"
+      }
+    },
+    "facing": {
+      "options": {
+        "n": "North",
+        "ne": "North-east",
+        "e": "East",
+        "se": "South-east",
+        "s": "South",
+        "sw": "South-west",
+        "w": "West",
+        "nw": "North-west"
+      }
+    },
+    "device_type": {
+      "options": {
+        "ev_charger": "EV charger",
+        "hot_water": "Hot water cylinder",
+        "spa": "Spa or hot tub",
+        "pool": "Pool pump or heater",
+        "heat_pump": "Heat pump",
+        "other": "Something else"
       }
     }
   },

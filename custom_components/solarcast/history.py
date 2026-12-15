@@ -53,7 +53,7 @@ async def send_history(hass: HomeAssistant, entry: ConfigEntry, client: SolarCas
     if entry.data.get(CONF_HISTORY_DONE) or days_opt in ("0", ""):
         return
     days = HISTORY_ALL_DAYS if days_opt == "all" else int(days_opt)
-    items = [i for i in uplink.items if i["kind"] not in ("text", "fixed")]
+    items = [i for i in uplink.items if i["kind"] not in ("text", "fixed", "attr")]
     if not items:
         return
     start = dt_util.utcnow() - timedelta(days=days)
@@ -61,7 +61,7 @@ async def send_history(hass: HomeAssistant, entry: ConfigEntry, client: SolarCas
     uplink.history_note = "reading Home Assistant's history"
     stats = await get_instance(hass).async_add_executor_job(
         statistics_during_period, hass, start, None, ids, "hour",
-        {"power": "kW", "energy": "kWh", "voltage": "V"}, {"mean", "state"},
+        {"power": "kW", "energy": "kWh", "voltage": "V", "current": "A", "temperature": "°C"}, {"mean", "state"},
     )
     rows: list[dict] = []
     for item in items:

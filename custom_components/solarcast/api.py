@@ -96,5 +96,8 @@ class SolarCastClient:
     async def history(self, rows: list[dict]) -> dict:
         return await self._call("POST", "/history", {"rows": rows}, timeout=120)
 
+    async def site(self, body: dict) -> dict:
+        return await self._call("PUT", "/site", body)
+
     async def status(self) -> dict:
         return await self._call("GET", "/status")

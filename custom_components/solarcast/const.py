@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 DOMAIN = "solarcast"
-CLIENT_VERSION = "0.1.1"
+CLIENT_VERSION = "0.2.0"
 CLIENT_NAME = f"SolarCast uplink {CLIENT_VERSION}"
 DEFAULT_URL = "https://solarcast-uplink.apollo-nz.net"
 API_PATH = "/ingest/v1"
@@ -94,3 +94,72 @@ METRIC_OF_FIELD = {v: k for k, v in FIELD.items()}
 
 HISTORY_CHOICES = ["0", "7", "30", "90", "365", "all"]
 HISTORY_ALL_DAYS = 3650
+
+# ---- 0.2: detail level, parts (Ra's ComponentKinds), installation details ----
+OPT_DETAIL = "detail"  # "simple" | "advanced"
+OPT_PARTS = "parts"  # [{kind, key, name, sensors{field: entity}, invert{field: bool}, meta{...}, type?}]
+OPT_SYSTEM = "system"  # simple mode: {kwp, facing, tilt, inverter_kw, battery_kwh}
+OPT_LOCATION = "location"  # {lat, lon} rounded to 2 places, or None
+OPT_FORECAST = "forecast"  # {solcast_today|solcast_tomorrow|solcast_now: entity}
+CONF_SITE_SENT = "site_sent"  # hash of the last installation details SolarCast accepted
+
+UNITS = {
+    "power": {"W": 0.001, "kW": 1.0, "MW": 1000.0},
+    "energy": {"Wh": 0.001, "kWh": 1.0, "MWh": 1000.0},
+    "percent": {"%": 1.0},
+    "voltage": {"V": 1.0, "kV": 1000.0, "mV": 0.001},
+    "current": {"A": 1.0, "mA": 0.001},
+    "frequency": {"Hz": 1.0},
+    "temp": {"°C": 1.0, "°F": "F", "K": "K"},
+}
+SHOW_UNIT = {"power": "kW", "energy": "kWh", "percent": "%", "voltage": "V", "current": "A", "frequency": "Hz", "temp": "°C"}
+
+# fields per part kind: (field, kind, words that make a sensor a likely match)
+PART_FIELDS: dict[str, list[tuple[str, str, list[str]]]] = {
+    "inverter": [
+        ("power", "power", ["ac", "output", "inverter", "active_power"]),
+        ("pv_power", "power", ["pv", "dc", "solar", "photovoltaic", "input"]),
+        ("today", "energy", ["today", "day", "daily", "generation", "yield"]),
+        ("total", "energy", ["total", "lifetime", "generation", "yield"]),
+        ("temperature", "temp", ["inverter", "temperature", "heatsink", "internal"]),
+        ("status", "text", ["status", "state", "mode", "inverter"]),
+        ("voltage", "voltage", ["ac", "grid", "voltage"]),
+        ("current", "current", ["ac", "grid", "current"]),
+        ("frequency", "frequency", ["frequency", "ac", "grid"]),
+    ],
+    "array": [
+        ("power", "power", ["pv", "string", "mppt", "array", "solar"]),
+        ("today", "energy", ["pv", "string", "mppt", "today", "day"]),
+        ("voltage", "voltage", ["pv", "string", "mppt", "dc"]),
+        ("current", "current", ["pv", "string", "mppt", "dc"]),
+    ],
+    "battery": [
+        ("soc", "percent", ["soc", "state_of_charge", "battery", "charge"]),
+        ("power", "power", ["battery", "batt", "storage", "akku"]),
+        ("kwh", "energy", ["battery", "stored", "remaining", "capacity"]),
+        ("today_charge", "energy", ["charge", "today", "battery"]),
+        ("today_discharge", "energy", ["discharge", "today", "battery"]),
+        ("temperature", "temp", ["battery", "temperature", "cell"]),
+        ("status", "text", ["battery", "status", "state", "mode"]),
+        ("voltage", "voltage", ["battery", "voltage", "pack"]),
+    ],
+    "device": [
+        ("power", "power", ["power", "charger", "ev", "load"]),
+        ("today", "energy", ["today", "day", "daily", "energy"]),
+        ("session", "energy", ["session", "added", "charge"]),
+        ("state", "text", ["state", "status", "mode"]),
+    ],
+}
+PART_MAX = {"inverter": 3, "array": 8, "battery": 3, "device": 8}
+# signed power fields (everything else power is sent as a positive number)
+PART_SIGNED = {("battery", "power")}
+DEVICE_TYPES = ["ev_charger", "hot_water", "spa", "pool", "heat_pump", "other"]
+DEVICE_ICON = {"ev_charger": "mdi:ev-station", "hot_water": "mdi:water-boiler", "spa": "mdi:hot-tub",
+               "pool": "mdi:pool", "heat_pump": "mdi:heat-pump", "other": "mdi:flash"}
+FACING = {"n": 0, "ne": 45, "e": 90, "se": 135, "s": 180, "sw": 225, "w": 270, "nw": 315}
+
+FORECAST_ROLES = {
+    "solcast_today": ("energy", ["solcast", "forecast_today", "forecast"], ["tomorrow", "remaining", "peak", "api"]),
+    "solcast_tomorrow": ("energy", ["solcast", "forecast_tomorrow", "tomorrow"], ["remaining", "peak", "api"]),
+    "solcast_now": ("power", ["solcast", "power_now", "forecast_now"], ["30", "hour", "peak", "api"]),
+}

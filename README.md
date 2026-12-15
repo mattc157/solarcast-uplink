@@ -14,22 +14,31 @@ Sends the solar, battery and grid sensors you choose from your Home Assistant to
 
 ## Set up
 
-You'll need a **pairing code** from whoever runs your SolarCast station. It looks like `ABCD-2345`, works once, and lasts 24 hours.
+You'll need a **pairing code** from whoever runs your SolarCast station. It looks like `ABCD-2345` and works once.
+
+Every sensor box is a dropdown that lists the sensors that could fit, **with what each one reads right now**, so you can spot the right one. Likely matches come first, and you can type to search. Whenever you change a sensor, the page shows what your new choices read (after any sign flip) before moving on.
 
 1. **Connect**: leave the address as it is, and enter the pairing code.
-2. **Power right now**: solar, house, grid, battery and battery charge (%). Our best guesses are filled in for you. Each chosen sensor is listed with what it reads right now, so a wrong or dead one stands out. If you change one, the page shows the new readings before moving on.
+2. **Simple or Advanced**:
+   - **Simple** suits most homes: solar, house, grid and battery, the day's totals, and the size of your system.
+   - **Advanced** adds each inverter (up to 3), solar array (up to 8), battery (up to 3) and device such as an EV charger or hot water (up to 8), each with its own sensors and details. Choose it if your panels face different ways, or you have more than one inverter or battery.
+3. **Power right now**: solar, house, grid, battery and battery charge (%). Our best guesses are filled in for you.
    SolarCast wants the grid **positive while buying** and the battery **positive while charging**. Tick "flip the sign" if your sensor works the other way round. (Fronius's own integration shows the battery the other way round, so its box comes ticked.)
-3. **Today's totals**: daily energy counters. A meter that counts forever (such as a smart meter's import and export) works too. Tick it under "Counters that count forever", and the integration works out each day from it.
-4. **Extra details** (optional): energy stored in the battery, battery reserve (from a sensor, or type a fixed number such as 20%), grid voltage and frequency, separate arrays and inverters, and status sensors.
-5. **Check**: shows what would be sent right now, in plain words. It also checks that solar, grid, battery and house add up, which catches a sign the wrong way round.
-6. **Past readings**: how much history to send once from Home Assistant's long-term statistics (hourly).
+4. **Today's totals**: daily energy counters. A meter that counts forever (such as a smart meter's import and export) works too: tick it under "Counters that count forever", and each day is worked out from it.
+5. **Extra details** (optional): energy in the battery, battery reserve (from a sensor, or a fixed number such as 20%), grid voltage and frequency.
+6. **Your system**:
+   - *Simple*: panel size (kWp), which way they face, tilt, inverter size and battery size.
+   - *Advanced*: a menu where you add and change inverters, arrays (size, direction, tilt, number of panels, which inverter), batteries (capacity, model) and other devices, plus a Solcast forecast if you already have one. Press **Finish** when you're done.
+7. **Location**: your rough location (rounded to about 1 km) for local weather and solar forecasts. You can choose not to share it.
+8. **Check**: what would be sent right now, in plain words, and your system's details. It also checks that solar, grid, battery and house add up, which catches a sign the wrong way round.
+9. **Past readings**: how much history to send once from Home Assistant's long-term statistics.
 
-You can change the sensors any time with **Configure** on the integration's page.
+Use **Configure** on the integration's page to change anything later, or to switch between Simple and Advanced. Installs from 0.1 keep their sensors; separate arrays and inverters chosen there become Advanced parts.
 
 ## Keeping an eye on it
 
 - **Connection** sensor: Connected, Catching up after a break, Can't reach SolarCast, or Needs pairing again.
-- **Last sent** sensor: when SolarCast last took a reading. Its attributes show exactly what was sent.
+- **Last sent** sensor: when SolarCast last took a reading. Its attributes show exactly what was sent, and whether your system's details have reached SolarCast.
 - **Download diagnostics** (on the integration's page): everything being sent, which sensor it comes from, and what SolarCast says it has. The key is left out.
 
 If the internet drops, readings are held (up to about a day) and sent when the connection is back.
