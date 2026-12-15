@@ -53,7 +53,7 @@ async def send_history(hass: HomeAssistant, entry: ConfigEntry, client: SolarCas
     if entry.data.get(CONF_HISTORY_DONE) or days_opt in ("0", ""):
         return
     days = HISTORY_ALL_DAYS if days_opt == "all" else int(days_opt)
-    items = [i for i in uplink.items if i["kind"] != "text"]
+    items = [i for i in uplink.items if i["kind"] not in ("text", "fixed")]
     if not items:
         return
     start = dt_util.utcnow() - timedelta(days=days)

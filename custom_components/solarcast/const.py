@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 DOMAIN = "solarcast"
-CLIENT_VERSION = "0.1.0"
+CLIENT_VERSION = "0.1.1"
 CLIENT_NAME = f"SolarCast uplink {CLIENT_VERSION}"
 DEFAULT_URL = "https://solarcast-uplink.apollo-nz.net"
 API_PATH = "/ingest/v1"
@@ -29,6 +29,7 @@ OPT_ARRAYS = "arrays"
 OPT_INVERTERS = "inverters"
 OPT_INVERTER_STATUS = "inverter_status"
 OPT_BATTERY_STATUS = "battery_status"
+OPT_RESERVE_FIXED = "battery_reserve_fixed"  # a typed reserve % (0-100), used when no reserve sensor is picked
 OPT_LIFETIME = "lifetime"  # today_* metrics whose sensor counts forever (the integration works out today)
 DAILY_WORDS = ["today", "daily", "_day", "day_"]
 

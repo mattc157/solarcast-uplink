@@ -15,7 +15,7 @@
       },
       "power": {
         "title": "Power right now",
-        "description": "Choose the sensors that show power at this moment. We've filled in our best guesses; check each one. Leave a box empty if you don't have that sensor.",
+        "description": "Choose the sensors that show power at this moment. We've filled in our best guesses; check each one. Leave a box empty if you don't have that sensor.\n\n{current}",
         "data": {
           "pv_power": "Solar power",
           "load_power": "House power",
@@ -37,7 +37,7 @@
       },
       "totals": {
         "title": "Today's totals",
-        "description": "Choose the counters that add up energy, in Wh or kWh. A counter that goes back to 0 each midnight is fine, and so is one that counts forever (like a smart meter's import and export); for those, tick them in the last box and SolarCast's daily figures are worked out from them. All optional.",
+        "description": "Choose the counters that add up energy, in Wh or kWh. A counter that goes back to 0 each midnight is fine, and so is one that counts forever (like a smart meter's import and export); for those, tick them in the last box and SolarCast's daily figures are worked out from them. All optional.\n\n{current}",
         "data": {
           "today_pv": "Solar today",
           "today_load": "House today",
@@ -59,7 +59,7 @@
       },
       "extras": {
         "title": "Extra details",
-        "description": "All optional. These fill in SolarCast's battery, grid, array and inverter details.",
+        "description": "All optional. These fill in SolarCast's battery, grid, array and inverter details.\n\n{current}",
         "data": {
           "battery_kwh": "Energy in the battery",
           "battery_reserve": "Battery reserve (%)",
@@ -68,17 +68,19 @@
           "arrays": "Solar arrays",
           "inverters": "Inverters",
           "inverter_status": "Inverter status",
-          "battery_status": "Battery status"
+          "battery_status": "Battery status",
+          "battery_reserve_fixed": "Or type the battery reserve (%)"
         },
         "data_description": {
           "battery_kwh": "How much energy is stored right now, in Wh or kWh.",
-          "battery_reserve": "The level the battery stops at, in %.",
+          "battery_reserve": "A sensor for the level the battery stops at, in %. If there isn't one, type the number in the next box instead.",
           "grid_voltage": "Mains voltage, in V.",
           "grid_frequency": "Mains frequency, in Hz.",
           "arrays": "One power sensor for each array or string, if you have them. Each one is shown by its sensor's name.",
           "inverters": "Each inverter's AC output power, if you have more than one or want them listed.",
           "inverter_status": "A sensor that shows the inverter's state in words, such as \"Running\".",
-          "battery_status": "A sensor that shows the battery's state in words, such as \"Charging\"."
+          "battery_status": "A sensor that shows the battery's state in words, such as \"Charging\".",
+          "battery_reserve_fixed": "Only used when no reserve sensor is picked above. For example 20. Leave it empty to not send a reserve."
         }
       },
       "check": {
@@ -125,7 +127,7 @@
     "step": {
       "power": {
         "title": "Power right now",
-        "description": "Choose the sensors that show power at this moment. We've filled in our best guesses; check each one. Leave a box empty if you don't have that sensor.",
+        "description": "Choose the sensors that show power at this moment. We've filled in our best guesses; check each one. Leave a box empty if you don't have that sensor.\n\n{current}",
         "data": {
           "pv_power": "Solar power",
           "load_power": "House power",
@@ -147,7 +149,7 @@
       },
       "totals": {
         "title": "Today's totals",
-        "description": "Choose the counters that add up energy, in Wh or kWh. A counter that goes back to 0 each midnight is fine, and so is one that counts forever (like a smart meter's import and export); for those, tick them in the last box and SolarCast's daily figures are worked out from them. All optional.",
+        "description": "Choose the counters that add up energy, in Wh or kWh. A counter that goes back to 0 each midnight is fine, and so is one that counts forever (like a smart meter's import and export); for those, tick them in the last box and SolarCast's daily figures are worked out from them. All optional.\n\n{current}",
         "data": {
           "today_pv": "Solar today",
           "today_load": "House today",
@@ -169,7 +171,7 @@
       },
       "extras": {
         "title": "Extra details",
-        "description": "All optional. These fill in SolarCast's battery, grid, array and inverter details.",
+        "description": "All optional. These fill in SolarCast's battery, grid, array and inverter details.\n\n{current}",
         "data": {
           "battery_kwh": "Energy in the battery",
           "battery_reserve": "Battery reserve (%)",
@@ -178,17 +180,19 @@
           "arrays": "Solar arrays",
           "inverters": "Inverters",
           "inverter_status": "Inverter status",
-          "battery_status": "Battery status"
+          "battery_status": "Battery status",
+          "battery_reserve_fixed": "Or type the battery reserve (%)"
         },
         "data_description": {
           "battery_kwh": "How much energy is stored right now, in Wh or kWh.",
-          "battery_reserve": "The level the battery stops at, in %.",
+          "battery_reserve": "A sensor for the level the battery stops at, in %. If there isn't one, type the number in the next box instead.",
           "grid_voltage": "Mains voltage, in V.",
           "grid_frequency": "Mains frequency, in Hz.",
           "arrays": "One power sensor for each array or string, if you have them. Each one is shown by its sensor's name.",
           "inverters": "Each inverter's AC output power, if you have more than one or want them listed.",
           "inverter_status": "A sensor that shows the inverter's state in words, such as \"Running\".",
-          "battery_status": "A sensor that shows the battery's state in words, such as \"Charging\"."
+          "battery_status": "A sensor that shows the battery's state in words, such as \"Charging\".",
+          "battery_reserve_fixed": "Only used when no reserve sensor is picked above. For example 20. Leave it empty to not send a reserve."
         }
       },
       "check": {

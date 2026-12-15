@@ -223,5 +223,6 @@ class Uplink:
             "every_seconds": self.every,
             "history": self.history_note,
             "midnight_values": self.baselines,
-            "sending": [{"metric": i["metric"], "from": i["entity_id"], "inverted": i["invert"]} for i in self.items],
+            "sending": [{"metric": i["metric"], "from": i["entity_id"] or f"typed in: {i.get('value')}", "inverted": i["invert"]}
+                        for i in self.items],
         }

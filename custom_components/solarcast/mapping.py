@@ -10,7 +10,7 @@ from homeassistant.core import HomeAssistant, State
 from homeassistant.helpers import device_registry as dr, entity_registry as er
 
 from .const import (
-    DAILY_WORDS, ENERGY_UNITS, OPT_LIFETIME, OPT_ARRAYS, OPT_BATTERY_STATUS, OPT_INVERT, OPT_INVERTER_STATUS, OPT_INVERTERS, OPT_MAP,
+    DAILY_WORDS, ENERGY_UNITS, OPT_LIFETIME, OPT_RESERVE_FIXED, OPT_ARRAYS, OPT_BATTERY_STATUS, OPT_INVERT, OPT_INVERTER_STATUS, OPT_INVERTERS, OPT_MAP,
     POWER_UNITS, ROLE_BY_METRIC, ROLES,
 )
 
@@ -94,6 +94,10 @@ def plan(hass: HomeAssistant, options: dict) -> list[dict]:
             continue
         out.append({"entity_id": eid, "metric": metric, "kind": role["kind"], "abs": role.get("abs", False),
                     "invert": bool(inv.get(metric)), "lifetime": metric in lifetime and metric.startswith("today_")})
+    fixed = options.get(OPT_RESERVE_FIXED)
+    if fixed is not None and not (options.get(OPT_MAP) or {}).get("battery_reserve"):
+        out.append({"entity_id": None, "metric": "battery_reserve", "kind": "fixed", "value": float(fixed),
+                    "abs": False, "invert": False})
     # arrays are named after the sensor (several arrays often share one inverter device)
     for eid, key in _unique_keys(hass, options.get(OPT_ARRAYS) or [], by_name=True):
         out.append({"entity_id": eid, "metric": f"array.{key}.power", "kind": "power", "abs": True, "invert": False})
@@ -121,6 +125,9 @@ def snapshot(hass: HomeAssistant, items: list[dict],
     values: dict[str, float] = {}
     texts: dict[str, str] = {}
     for item in items:
+        if item["kind"] == "fixed":
+            values[item["metric"]] = item["value"]
+            continue
         st = hass.states.get(item["entity_id"])
         if item["kind"] == "text":
             if st is not None and st.state not in BAD_STATES:

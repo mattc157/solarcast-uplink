@@ -1,0 +1,18 @@
+# Each version tag (v0.1.1, ...) becomes a GitHub release, so HACS offers it as an update. Its notes: the tag's commit message.
+name: Release
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Make the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          notes="$(git log -1 --format=%b "$GITHUB_REF_NAME")"
+          gh release create "$GITHUB_REF_NAME" --title "${GITHUB_REF_NAME#v}" --notes "${notes:-SolarCast uplink ${GITHUB_REF_NAME#v}}" --verify-tag

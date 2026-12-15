@@ -17,10 +17,10 @@ Sends the solar, battery and grid sensors you choose from your Home Assistant to
 You'll need a **pairing code** from whoever runs your SolarCast station. It looks like `ABCD-2345`, works once, and lasts 24 hours.
 
 1. **Connect**: leave the address as it is, and enter the pairing code.
-2. **Power right now**: solar, house, grid, battery and battery charge (%). Our best guesses are filled in for you; check them.
+2. **Power right now**: solar, house, grid, battery and battery charge (%). Our best guesses are filled in for you. Each chosen sensor is listed with what it reads right now, so a wrong or dead one stands out. If you change one, the page shows the new readings before moving on.
    SolarCast wants the grid **positive while buying** and the battery **positive while charging**. Tick "flip the sign" if your sensor works the other way round. (Fronius's own integration shows the battery the other way round, so its box comes ticked.)
 3. **Today's totals**: daily energy counters. A meter that counts forever (such as a smart meter's import and export) works too. Tick it under "Counters that count forever", and the integration works out each day from it.
-4. **Extra details** (optional): energy stored in the battery, battery reserve, grid voltage and frequency, separate arrays and inverters, and status sensors.
+4. **Extra details** (optional): energy stored in the battery, battery reserve (from a sensor, or type a fixed number such as 20%), grid voltage and frequency, separate arrays and inverters, and status sensors.
 5. **Check**: shows what would be sent right now, in plain words. It also checks that solar, grid, battery and house add up, which catches a sign the wrong way round.
 6. **Past readings**: how much history to send once from Home Assistant's long-term statistics (hourly).
 
