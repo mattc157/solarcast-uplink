@@ -1,0 +1,15 @@
+{
+  "domain": "solarcast",
+  "name": "SolarCast",
+  "codeowners": [],
+  "config_flow": true,
+  "dependencies": [
+    "recorder"
+  ],
+  "documentation": "https://github.com/mattc157/solarcast-uplink",
+  "integration_type": "service",
+  "iot_class": "cloud_push",
+  "requirements": [],
+  "version": "0.1.0",
+  "issue_tracker": "https://github.com/mattc157/solarcast-uplink/issues"
+}

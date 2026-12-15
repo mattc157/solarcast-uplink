@@ -1,0 +1,255 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connect to SolarCast",
+        "description": "SolarCast will show your solar, battery and grid in its app. This Home Assistant sends only the sensors you choose in the next steps. It sends out over the internet and nothing reaches in. Remove this integration and the sending stops.\n\nThe pairing code comes from the person who runs your SolarCast station.",
+        "data": {
+          "url": "SolarCast address",
+          "code": "Pairing code"
+        },
+        "data_description": {
+          "url": "Leave this as it is unless you've been given another address.",
+          "code": "8 letters and numbers, such as ABCD-2345. It works once and lasts 24 hours."
+        }
+      },
+      "power": {
+        "title": "Power right now",
+        "description": "Choose the sensors that show power at this moment. We've filled in our best guesses; check each one. Leave a box empty if you don't have that sensor.",
+        "data": {
+          "pv_power": "Solar power",
+          "load_power": "House power",
+          "grid_power": "Grid power",
+          "grid_invert": "Flip the grid's sign",
+          "battery_power": "Battery power",
+          "battery_invert": "Flip the battery's sign",
+          "battery_soc": "Battery charge (%)"
+        },
+        "data_description": {
+          "pv_power": "What the panels are making now, in W or kW.",
+          "load_power": "What the house is using now, in W or kW. A negative number is fine; it's sent as positive.",
+          "grid_power": "Power to or from the grid. SolarCast wants it positive when you're buying and negative when you're selling.",
+          "grid_invert": "Tick this if your sensor is positive while you're selling (exporting) to the grid.",
+          "battery_power": "Power into or out of the battery. SolarCast wants it positive while charging and negative while the battery is giving power.",
+          "battery_invert": "Tick this if your sensor is positive while the battery is giving power to the house. (Fronius's own integration works that way.)",
+          "battery_soc": "How full the battery is, in %."
+        }
+      },
+      "totals": {
+        "title": "Today's totals",
+        "description": "Choose the counters that add up energy, in Wh or kWh. A counter that goes back to 0 each midnight is fine, and so is one that counts forever (like a smart meter's import and export); for those, tick them in the last box and SolarCast's daily figures are worked out from them. All optional.",
+        "data": {
+          "today_pv": "Solar today",
+          "today_load": "House today",
+          "today_import": "Bought from the grid today",
+          "today_export": "Sold to the grid today",
+          "today_charge": "Put into the battery today",
+          "today_discharge": "Taken from the battery today",
+          "lifetime": "Counters that count forever"
+        },
+        "data_description": {
+          "today_pv": "Energy the panels made today.",
+          "today_load": "Energy the house used today.",
+          "today_import": "Energy bought from the grid today.",
+          "today_export": "Energy sold (exported) to the grid today.",
+          "today_charge": "Energy put into the battery today.",
+          "today_discharge": "Energy the battery gave out today.",
+          "lifetime": "Tick each chosen counter that never goes back to 0 (a meter reading). We've ticked the ones whose names don't say \"today\" or \"daily\"; check them."
+        }
+      },
+      "extras": {
+        "title": "Extra details",
+        "description": "All optional. These fill in SolarCast's battery, grid, array and inverter details.",
+        "data": {
+          "battery_kwh": "Energy in the battery",
+          "battery_reserve": "Battery reserve (%)",
+          "grid_voltage": "Grid voltage",
+          "grid_frequency": "Grid frequency",
+          "arrays": "Solar arrays",
+          "inverters": "Inverters",
+          "inverter_status": "Inverter status",
+          "battery_status": "Battery status"
+        },
+        "data_description": {
+          "battery_kwh": "How much energy is stored right now, in Wh or kWh.",
+          "battery_reserve": "The level the battery stops at, in %.",
+          "grid_voltage": "Mains voltage, in V.",
+          "grid_frequency": "Mains frequency, in Hz.",
+          "arrays": "One power sensor for each array or string, if you have them. Each one is shown by its sensor's name.",
+          "inverters": "Each inverter's AC output power, if you have more than one or want them listed.",
+          "inverter_status": "A sensor that shows the inverter's state in words, such as \"Running\".",
+          "battery_status": "A sensor that shows the battery's state in words, such as \"Charging\"."
+        }
+      },
+      "check": {
+        "title": "Check the readings",
+        "description": "This is what would go to SolarCast right now:\n\n{readings}\n\nIf something looks wrong, untick the box below and press Submit to go back and change it.",
+        "data": {
+          "looks_right": "These look right"
+        }
+      },
+      "history": {
+        "title": "Past readings",
+        "description": "SolarCast can start with your history, taken from Home Assistant's long-term statistics (hourly). This is sent once, in the background. It only covers sensors that keep statistics, and only the days before {station} started receiving live readings.",
+        "data": {
+          "history_days": "How far back"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Pair with SolarCast again",
+        "description": "SolarCast no longer accepts this Home Assistant's key for {station}, so nothing is being sent. Ask for a new pairing code and enter it here.",
+        "data": {
+          "code": "Pairing code"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "SolarCast couldn't be reached. Check the address and this Home Assistant's internet connection.",
+      "invalid_code": "SolarCast didn't accept that pairing code. Codes last 24 hours and work once; ask for a new one if needed.",
+      "too_often": "Too many tries. Wait a minute and try again.",
+      "unknown": "Something unexpected went wrong. Try again, and check Home Assistant's log if it keeps happening.",
+      "wrong_station": "That code is for a different SolarCast station.",
+      "nothing_chosen": "Choose at least one sensor to send.",
+      "wrong_unit_power": "This sensor isn't in W or kW, so it can't be a power reading.",
+      "wrong_unit_energy": "This sensor isn't in Wh or kWh, so it can't be an energy counter.",
+      "wrong_unit_percent": "This sensor isn't in %.",
+      "wrong_unit_voltage": "This sensor isn't in V.",
+      "wrong_unit_frequency": "This sensor isn't in Hz."
+    },
+    "abort": {
+      "already_configured": "This SolarCast station is already set up here.",
+      "reauth_successful": "Paired again. Sending has restarted."
+    }
+  },
+  "options": {
+    "step": {
+      "power": {
+        "title": "Power right now",
+        "description": "Choose the sensors that show power at this moment. We've filled in our best guesses; check each one. Leave a box empty if you don't have that sensor.",
+        "data": {
+          "pv_power": "Solar power",
+          "load_power": "House power",
+          "grid_power": "Grid power",
+          "grid_invert": "Flip the grid's sign",
+          "battery_power": "Battery power",
+          "battery_invert": "Flip the battery's sign",
+          "battery_soc": "Battery charge (%)"
+        },
+        "data_description": {
+          "pv_power": "What the panels are making now, in W or kW.",
+          "load_power": "What the house is using now, in W or kW. A negative number is fine; it's sent as positive.",
+          "grid_power": "Power to or from the grid. SolarCast wants it positive when you're buying and negative when you're selling.",
+          "grid_invert": "Tick this if your sensor is positive while you're selling (exporting) to the grid.",
+          "battery_power": "Power into or out of the battery. SolarCast wants it positive while charging and negative while the battery is giving power.",
+          "battery_invert": "Tick this if your sensor is positive while the battery is giving power to the house. (Fronius's own integration works that way.)",
+          "battery_soc": "How full the battery is, in %."
+        }
+      },
+      "totals": {
+        "title": "Today's totals",
+        "description": "Choose the counters that add up energy, in Wh or kWh. A counter that goes back to 0 each midnight is fine, and so is one that counts forever (like a smart meter's import and export); for those, tick them in the last box and SolarCast's daily figures are worked out from them. All optional.",
+        "data": {
+          "today_pv": "Solar today",
+          "today_load": "House today",
+          "today_import": "Bought from the grid today",
+          "today_export": "Sold to the grid today",
+          "today_charge": "Put into the battery today",
+          "today_discharge": "Taken from the battery today",
+          "lifetime": "Counters that count forever"
+        },
+        "data_description": {
+          "today_pv": "Energy the panels made today.",
+          "today_load": "Energy the house used today.",
+          "today_import": "Energy bought from the grid today.",
+          "today_export": "Energy sold (exported) to the grid today.",
+          "today_charge": "Energy put into the battery today.",
+          "today_discharge": "Energy the battery gave out today.",
+          "lifetime": "Tick each chosen counter that never goes back to 0 (a meter reading). We've ticked the ones whose names don't say \"today\" or \"daily\"; check them."
+        }
+      },
+      "extras": {
+        "title": "Extra details",
+        "description": "All optional. These fill in SolarCast's battery, grid, array and inverter details.",
+        "data": {
+          "battery_kwh": "Energy in the battery",
+          "battery_reserve": "Battery reserve (%)",
+          "grid_voltage": "Grid voltage",
+          "grid_frequency": "Grid frequency",
+          "arrays": "Solar arrays",
+          "inverters": "Inverters",
+          "inverter_status": "Inverter status",
+          "battery_status": "Battery status"
+        },
+        "data_description": {
+          "battery_kwh": "How much energy is stored right now, in Wh or kWh.",
+          "battery_reserve": "The level the battery stops at, in %.",
+          "grid_voltage": "Mains voltage, in V.",
+          "grid_frequency": "Mains frequency, in Hz.",
+          "arrays": "One power sensor for each array or string, if you have them. Each one is shown by its sensor's name.",
+          "inverters": "Each inverter's AC output power, if you have more than one or want them listed.",
+          "inverter_status": "A sensor that shows the inverter's state in words, such as \"Running\".",
+          "battery_status": "A sensor that shows the battery's state in words, such as \"Charging\"."
+        }
+      },
+      "check": {
+        "title": "Check the readings",
+        "description": "This is what would go to SolarCast right now:\n\n{readings}\n\nIf something looks wrong, untick the box below and press Submit to go back and change it.",
+        "data": {
+          "looks_right": "These look right"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "SolarCast couldn't be reached. Check the address and this Home Assistant's internet connection.",
+      "invalid_code": "SolarCast didn't accept that pairing code. Codes last 24 hours and work once; ask for a new one if needed.",
+      "too_often": "Too many tries. Wait a minute and try again.",
+      "unknown": "Something unexpected went wrong. Try again, and check Home Assistant's log if it keeps happening.",
+      "wrong_station": "That code is for a different SolarCast station.",
+      "nothing_chosen": "Choose at least one sensor to send.",
+      "wrong_unit_power": "This sensor isn't in W or kW, so it can't be a power reading.",
+      "wrong_unit_energy": "This sensor isn't in Wh or kWh, so it can't be an energy counter.",
+      "wrong_unit_percent": "This sensor isn't in %.",
+      "wrong_unit_voltage": "This sensor isn't in V.",
+      "wrong_unit_frequency": "This sensor isn't in Hz."
+    }
+  },
+  "selector": {
+    "history_days": {
+      "options": {
+        "0": "Don't send any history",
+        "7": "The last week",
+        "30": "The last month",
+        "90": "The last 3 months",
+        "365": "The last year",
+        "all": "Everything Home Assistant has"
+      }
+    },
+    "lifetime": {
+      "options": {
+        "today_pv": "Solar",
+        "today_load": "House",
+        "today_import": "Bought from the grid",
+        "today_export": "Sold to the grid",
+        "today_charge": "Put into the battery",
+        "today_discharge": "Taken from the battery"
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "last_sent": {
+        "name": "Last sent"
+      },
+      "connection": {
+        "name": "Connection",
+        "state": {
+          "waiting": "Waiting for the first reading",
+          "connected": "Connected",
+          "catching_up": "Catching up after a break",
+          "offline": "Can't reach SolarCast",
+          "key_refused": "Needs pairing again"
+        }
+      }
+    }
+  }
+}
