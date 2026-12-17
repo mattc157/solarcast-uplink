@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 DOMAIN = "solarcast"
-CLIENT_VERSION = "0.2.2"
+CLIENT_VERSION = "0.2.3"
 CLIENT_NAME = f"SolarCast uplink {CLIENT_VERSION}"
 DEFAULT_URL = "https://solarcast-uplink.apollo-nz.net"
 API_PATH = "/ingest/v1"
@@ -13,6 +13,7 @@ HEARTBEAT = 60  # send at least this often even when nothing changed
 BUFFER_MAX = 6000  # snapshots kept through an outage (about a day at 15 s)
 BATCH_MAX = 500
 HISTORY_CHUNK = 5000
+FIVE_MINUTE_DAYS = 10  # how far back to ask for 5-minute statistics (Home Assistant keeps them about this long)
 
 CONF_URL = "url"
 CONF_CODE = "code"

@@ -33,7 +33,7 @@ Every sensor box is a dropdown that lists the sensors that could fit, **with wha
    - *Advanced*: a menu where you add and change inverters (a new inverter or battery is filled in from its Home Assistant device, such as a Fronius inverter or a BYD battery, for you to check), arrays (size, direction, tilt, number of panels, which inverter), batteries (capacity, model) and other devices, plus a Solcast forecast if you already have one. Press **Finish** when you're done.
 7. **Location**: your rough location (rounded to about 1 km) for local weather and solar forecasts. You can choose not to share it.
 8. **Check**: what would be sent right now, in plain words, and your system's details. It also checks that solar, grid, battery and house add up, which catches a sign the wrong way round.
-9. **Past readings**: how much history to send once from Home Assistant's long-term statistics.
+9. **Past readings**: how much history to send once from Home Assistant's statistics: 5-minute detail for about the last 10 days (as long as Home Assistant keeps it), hourly before that.
 
 Use **Configure** on the integration's page to change anything later, or to switch between Simple and Advanced. Installs from 0.1 keep their sensors; separate arrays and inverters chosen there become Advanced parts.
 
