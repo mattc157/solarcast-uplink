@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 DOMAIN = "solarcast"
-CLIENT_VERSION = "0.2.3"
+CLIENT_VERSION = "0.2.4"
 CLIENT_NAME = f"SolarCast uplink {CLIENT_VERSION}"
 DEFAULT_URL = "https://solarcast-uplink.apollo-nz.net"
 API_PATH = "/ingest/v1"
@@ -10,6 +10,7 @@ API_PATH = "/ingest/v1"
 DEFAULT_EVERY = 15  # seconds between sends while something changes (the server may say otherwise)
 MIN_GAP = 5  # the server refuses sends closer together than this
 HEARTBEAT = 60  # send at least this often even when nothing changed
+BIG_KW = 0.2  # a power that moves this much (kW), or a flow that turns round, is sent at once (every MIN_GAP), not at the next `every`
 BUFFER_MAX = 6000  # snapshots kept through an outage (about a day at 15 s)
 BATCH_MAX = 500
 HISTORY_CHUNK = 5000

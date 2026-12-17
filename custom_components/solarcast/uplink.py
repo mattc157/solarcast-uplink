@@ -14,7 +14,7 @@ from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
 from .api import BadRequest, CannotConnect, KeyRefused, SolarCastClient, TooOften
-from .const import BATCH_MAX, BUFFER_MAX, CONF_EVERY, DEFAULT_EVERY, DOMAIN, HEARTBEAT, MIN_GAP
+from .const import BATCH_MAX, BIG_KW, BUFFER_MAX, CONF_EVERY, DEFAULT_EVERY, DOMAIN, HEARTBEAT, MIN_GAP
 from .mapping import plan, snapshot, to_number
 
 _LOGGER = logging.getLogger(__name__)
@@ -25,6 +25,20 @@ CONNECTED = "connected"
 CATCHING_UP = "catching_up"
 OFFLINE = "offline"
 KEY_REFUSED = "key_refused"
+
+
+def _big(before: dict | None, now: dict) -> bool:
+    """Whether a power has moved by BIG_KW or more since the last reading sent, or a flow (the grid, the battery) has turned
+    round: in to out, or charging to giving. Anything new, or gone, counts too."""
+    if not before:
+        return True
+    for k, v in now.items():
+        if not k.endswith("power"):
+            continue
+        b = before.get(k)
+        if b is None or abs(v - b) >= BIG_KW or (abs(v) >= 0.05 and abs(b) >= 0.05 and (v > 0) != (b > 0)):
+            return True
+    return any(k.endswith("power") and k not in now for k in before)
 
 
 def iso(t: datetime) -> str:
@@ -147,7 +161,9 @@ class Uplink:
         values, texts = snapshot(self.hass, self.items, self.baselines)
         age = (now - self._last_capture).total_seconds() if self._last_capture else 1e9
         changed = self._captured != (values, texts)
-        if (changed and age >= self.every - 0.5) or age >= HEARTBEAT - 0.5:
+        # a big change goes at once (as often as SolarCast takes them); small ones wait for `every`, so little is sent
+        big = changed and _big(self._captured[0] if self._captured else None, values)
+        if (changed and (age >= self.every - 0.5 or (big and age >= MIN_GAP - 0.5))) or age >= HEARTBEAT - 0.5:
             if values or texts:
                 self.buffer.append({"ts": iso(now), "values": values, "texts": texts})
                 if len(self.buffer) == self.buffer.maxlen:

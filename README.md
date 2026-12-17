@@ -47,4 +47,5 @@ If the internet drops, readings are held (up to about a day) and sent when the c
 
 ## How often
 
-Every 15 seconds while something changes, and at least once a minute.
+Every 15 seconds while something changes, and at least once a minute. A big change goes at once (within about 5 seconds):
+a power moving by 200 W or more, or the grid or battery turning round (buying to selling, charging to giving).
